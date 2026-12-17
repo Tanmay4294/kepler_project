@@ -14,8 +14,9 @@ from starlette.middleware.base import RequestResponseEndpoint
 
 from .config import Settings
 from .database import Database
-from .routes import documents, sessions
+from .routes import documents, review, sessions
 from .services.document_service import DocumentService
+from .services.field_service import FieldService
 from .services.session_service import SessionService
 
 
@@ -29,6 +30,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     database = Database(settings.database_path)
     session_service = SessionService(database, settings.storage_dir, settings.session_ttl_seconds)
     document_service = DocumentService(session_service, settings.tesseract_cmd)
+    field_service = FieldService(session_service)
 
     def clean_storage() -> None:
         try:
@@ -52,6 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         database.initialize()
         settings.storage_dir.mkdir(parents=True, exist_ok=True)
         await run_in_threadpool(clean_storage)
+        await run_in_threadpool(document_service.backfill_fields)
         stop = asyncio.Event()
         task = asyncio.create_task(cleanup_loop(stop))
         try:
@@ -63,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title=NAME, version=VERSION, lifespan=lifespan)
     app.state.sessions = session_service
     app.state.documents = document_service
+    app.state.fields = field_service
 
     @app.middleware("http")
     async def prevent_session_caching(request: Request, call_next: RequestResponseEndpoint) -> Response:
@@ -74,7 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_methods=["GET", "POST", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
 
@@ -98,6 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(sessions.router)
     app.include_router(documents.router)
+    app.include_router(review.router)
     return app
 
 

@@ -67,6 +67,12 @@ class TextBlock(BaseModel):
     ocr_confidence: Annotated[FiniteFloat, Field(ge=0, le=100)] | None = None
 
 
+class OCRLine(BaseModel):
+    text: str
+    bbox: tuple[FiniteFloat, FiniteFloat, FiniteFloat, FiniteFloat]
+    word_indices: list[int]
+
+
 class PageExtraction(BaseModel):
     page_number: int
     page_width: FiniteFloat | None = None
@@ -74,6 +80,7 @@ class PageExtraction(BaseModel):
     extraction_method: ExtractionMethod | None = None
     extraction_status: ExtractionStatus
     issue: ProcessingIssue | None = None
+    ocr_lines: list[OCRLine] = Field(default_factory=list)
 
 
 class Document(BaseModel):

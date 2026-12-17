@@ -212,6 +212,8 @@ def test_mixed_pdf_keeps_native_and_ocr_pages(client: TestClient, mock_ocr: None
     result = response.json()
     assert result["extraction_status"] == "extracted"
     assert [page["extraction_method"] for page in result["pages"]] == ["native_pdf", "ocr"]
+    assert result["pages"][0]["ocr_lines"] == []
+    assert result["pages"][1]["ocr_lines"][0]["word_indices"] == [0]
     native, scanned = result["blocks"]
     assert native["ocr_confidence"] is None
     assert scanned["page_number"] == 2
@@ -245,6 +247,46 @@ def test_image_exif_and_osd_mapping(
     block, = response.json()["blocks"]
     assert (block["page_width"], block["page_height"]) == (150, 200)
     assert block["bbox"] == [75, 50, 100, 150]
+
+
+def test_ocr_groups_upright_lines_and_preserves_original_evidence(
+    client: TestClient, settings: Settings, mock_ocr: None, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        ocr.pytesseract, "image_to_osd", lambda *args, **kwargs: {"rotate": 90, "orientation_conf": 20},
+    )
+    tsv = (
+        "block_num\tpar_num\tline_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+        "1\t1\t1\t82\t32\t40\t12\t92\tName\n"
+        "1\t1\t1\t20\t30\t55\t14\t87\tStudent\n"
+        "1\t1\t1\t260\t31\t60\t14\t90\tColumn\n"
+        "1\t1\t2\t20\t60\t42\t14\t84\tScore\n"
+        "2\t1\t1\t125\t31\t45\t14\t80\tOther\n"
+    )
+    monkeypatch.setattr(ocr.pytesseract, "image_to_data", lambda *args, **kwargs: tsv)
+    url, headers = create_session(client)
+    response = upload(client, url, headers, image_bytes(size=(240, 400)), "sideways.png")
+    assert response.status_code == 201
+    document = response.json()
+    page, = document["pages"]
+    assert [line["text"] for line in page["ocr_lines"]] == ["Student Name", "Column", "Score", "Other"]
+    assert page["ocr_lines"][0] == {
+        "text": "Student Name", "bbox": [30, 278, 44, 380], "word_indices": [1, 0],
+    }
+    assert page["ocr_lines"][1]["word_indices"] == [2]
+    assert [block["text"] for block in document["blocks"]] == ["Name", "Student", "Column", "Score", "Other"]
+    assert document["blocks"][0]["bbox"] == [32, 278, 44, 318]
+    assert document["blocks"][1]["bbox"] == [30, 325, 44, 380]
+    assert document["blocks"][1]["ocr_confidence"] == 87
+    route = f"{url}/documents"
+    assert client.get(route, headers=headers).json() == [document]
+
+    # Phase 2 documents saved before line grouping remain readable without rerunning OCR.
+    with sqlite3.connect(settings.database_path) as connection:
+        connection.execute("UPDATE documents SET pages_json = json_remove(pages_json, '$[0].ocr_lines')")
+    saved, = client.get(route, headers=headers).json()
+    assert saved["blocks"] == document["blocks"]
+    assert saved["pages"][0]["ocr_lines"] == []
 
 
 def test_ocr_resize_preserves_image_coordinates(client: TestClient, mock_ocr: None) -> None:

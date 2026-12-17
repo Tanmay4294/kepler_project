@@ -13,6 +13,7 @@ from PIL import Image
 
 from ..config import OCR_PAGE_TIMEOUT
 from ..models import ExtractionMethod, ExtractionStatus, PageExtraction, ProcessingIssue, TextBlock
+from .ocr_lines import PositionedWord, group_ocr_lines
 from .preprocessing import Box, PreparedImage, prepare_image
 
 
@@ -68,7 +69,7 @@ def read_ocr_page(
             prepared.image, lang="eng", config="--dpi 300 --psm 3",
             output_type=pytesseract.Output.STRING, timeout=remaining,
         )
-        blocks = []
+        words = []
         for row in csv.DictReader(data.splitlines(), delimiter="\t", quoting=csv.QUOTE_NONE):
             word = row["text"].strip()
             if not word:
@@ -79,13 +80,19 @@ def read_ocr_page(
             if not (0 <= left < right <= prepared.image.width and 0 <= top < bottom <= prepared.image.height):
                 continue
             confidence = float(row["conf"])
-            blocks.append(TextBlock(
+            box = (left, top, right, bottom)
+            evidence = TextBlock(
                 page_number=page.page_number, text=word,
-                bbox=map_box(prepared.original_box((left, top, right, bottom))),
+                bbox=map_box(prepared.original_box(box)),
                 page_width=page.page_width, page_height=page.page_height,
                 extraction_method=ExtractionMethod.OCR,
                 ocr_confidence=confidence if 0 <= confidence <= 100 else None,
-            ))
+            )
+            block_id, paragraph_id, line_id = row.get("block_num"), row.get("par_num"), row.get("line_num")
+            hierarchy = (block_id, paragraph_id, line_id) if block_id and paragraph_id and line_id else None
+            words.append(PositionedWord(evidence, box, hierarchy))
+        page.ocr_lines = group_ocr_lines(words)
+        blocks = [word.evidence for word in words]
         page.extraction_status = ExtractionStatus.EXTRACTED if blocks else ExtractionStatus.UNREADABLE
         return PageResult(page, blocks)
     except (pytesseract.TesseractNotFoundError, pytesseract.TSVNotSupported, SystemExit):

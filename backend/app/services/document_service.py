@@ -7,10 +7,12 @@ from uuid import UUID, uuid4
 from fastapi import HTTPException
 
 from ..config import MAX_FILE_BYTES, MAX_FILES, MAX_PAGES
+from ..extraction.fields import LABELS, extract_fields
 from ..extraction.image_reader import ImageSizeLimit, InvalidImage, read_image
 from ..extraction.ocr import discover_tesseract
 from ..extraction.pdf_reader import InvalidPDF, PDFPageLimit, read_pdf
 from ..models import Document, DocumentCategory, DocumentType, ExtractionStatus, PageExtraction
+from .field_service import insert_fields
 from .session_service import SessionService, document_path
 
 
@@ -29,6 +31,16 @@ def extraction_status(pages: list[PageExtraction]) -> ExtractionStatus:
     if ExtractionStatus.PROCESSING_FAILED in statuses:
         return ExtractionStatus.PROCESSING_FAILED
     return ExtractionStatus.OCR_UNAVAILABLE
+
+
+def read_document(row: sqlite3.Row) -> Document:
+    return Document(
+        id=row["id"], category=row["category"], original_filename=row["original_filename"],
+        size_bytes=row["size_bytes"], page_count=row["page_count"],
+        uploaded_at=datetime.fromtimestamp(row["uploaded_at"], UTC),
+        extraction_status=row["extraction_status"], blocks=json.loads(row["blocks_json"]),
+        file_type=row["file_type"], pages=json.loads(row["pages_json"]),
+    )
 
 
 class DocumentService:
@@ -82,6 +94,7 @@ class DocumentService:
             blocks=[block for result in results for block in result.blocks],
             extraction_status=extraction_status(pages), file_type=file_type, pages=pages,
         )
+        fields = extract_fields(document)
         path = document_path(self.sessions.storage_dir, document.id, file_type)
         created_file = False
         try:
@@ -106,6 +119,7 @@ class DocumentService:
                         json.dumps([page.model_dump() for page in document.pages]),
                     ),
                 )
+                insert_fields(connection, fields)
         except BaseException:
             if created_file:
                 path.unlink(missing_ok=True)
@@ -119,16 +133,19 @@ class DocumentService:
                 "SELECT * FROM documents WHERE session_id = ? ORDER BY uploaded_at, id",
                 (str(session_id),),
             ).fetchall()
-        return [
-            Document(
-                id=row["id"], category=row["category"], original_filename=row["original_filename"],
-                size_bytes=row["size_bytes"], page_count=row["page_count"],
-                uploaded_at=datetime.fromtimestamp(row["uploaded_at"], UTC),
-                extraction_status=row["extraction_status"], blocks=json.loads(row["blocks_json"]),
-                file_type=row["file_type"], pages=json.loads(row["pages_json"]),
+        return [read_document(row) for row in rows]
+
+    def backfill_fields(self) -> None:
+        # Reuse persisted evidence from earlier versions without reopening applicant files.
+        with self.sessions.database.transaction(write=True) as connection:
+            rows = connection.execute(
+                """SELECT d.* FROM documents d JOIN sessions s ON s.id = d.session_id
+                   WHERE d.category IN (?, ?) AND s.status = 'open'
+                   AND NOT EXISTS (SELECT 1 FROM document_fields f WHERE f.document_id = d.id)""",
+                tuple(LABELS),
             )
-            for row in rows
-        ]
+            for row in rows:
+                insert_fields(connection, extract_fields(read_document(row)))
 
     def cleanup_orphans(self) -> None:
         # Serialize with upload transactions so a file being written cannot be mistaken for an orphan.

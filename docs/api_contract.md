@@ -106,7 +106,8 @@ A `201 Created` response includes the saved document and its synchronous extract
       "page_height": 400.0,
       "extraction_method": "native_pdf",
       "extraction_status": "extracted",
-      "issue": null
+      "issue": null,
+      "ocr_lines": []
     },
     {
       "page_number": 2,
@@ -114,7 +115,10 @@ A `201 Created` response includes the saved document and its synchronous extract
       "page_height": 400.0,
       "extraction_method": "ocr",
       "extraction_status": "extracted",
-      "issue": null
+      "issue": null,
+      "ocr_lines": [
+        {"text": "Marksheet", "bbox": [32.4, 45.6, 102.0, 60.0], "word_indices": [0]}
+      ]
     }
   ],
   "blocks": [
@@ -142,13 +146,114 @@ A `201 Created` response includes the saved document and its synchronous extract
 
 Render `original_filename` and block text as plain text. Block text may include line breaks.
 
+After upload, marksheet and income certificate fields are available through the field endpoints below. A successful upload saves the document and its field records in the same transaction. The upload response retains its existing shape.
+
 ### GET /sessions/{session_id}/documents
 
 Send the Bearer header with no request body. A `200 OK` response contains an array of document objects with the same shape as the upload response, ordered by upload time. For a session with no uploaded documents, the response is `[]`.
 
 ### DELETE /sessions/{session_id}
 
-Send the Bearer header with no request body. A successful deletion removes the session, its document records, and its stored files. The response is `204 No Content` with an empty body. Access to the deleted session subsequently returns `404`.
+Send the Bearer header with no request body. A successful deletion removes the session, document records, stored files, field candidates, applicant reviews, and questionnaire answers. Expiry cleanup removes the same data. The response is `204 No Content` with an empty body. Access to the deleted session subsequently returns `404`.
+
+### GET /sessions/{session_id}/fields
+
+Send the session Bearer header with no request body. The `200 OK` response is an array of reviewable fields across the session's supported documents. Use the field's `id` for updates and `document_id` to locate its source document. The same field key can occur on multiple documents with distinct IDs. A new session returns `[]`.
+
+### GET /sessions/{session_id}/documents/{document_id}/fields
+
+Send the session Bearer header with no request body. The `200 OK` response has the same shape as the session field list and contains only the specified document's fields. A document in another session returns `404`. Documents with a category outside the field extraction set return `[]`.
+
+Both endpoints return records like this one inside the array.
+
+```json
+{
+  "id": "89760e79-ff37-4c89-8d4c-b3640b8211ae",
+  "document_id": "c6866665-f5d1-4b9b-ac26-a931a2a4dfcb",
+  "category": "income_certificate",
+  "key": "annual_family_income",
+  "status": "pending",
+  "candidates": [
+    {
+      "original_value": "₹1,20,000",
+      "normalized_value": "120000",
+      "evidence": {
+        "document_id": "c6866665-f5d1-4b9b-ac26-a931a2a4dfcb",
+        "page_number": 1,
+        "bbox": [100, 44, 176, 56],
+        "text": "Annual Family Income: ₹1,20,000",
+        "extraction_method": "ocr",
+        "ocr_confidence": 87.5,
+        "block_indices": [3]
+      }
+    }
+  ],
+  "review": null
+}
+```
+
+### PUT /sessions/{session_id}/fields/{field_id}
+
+Send the session Bearer header and a JSON object selecting one of these actions. The `200 OK` response is the updated field record. Every action replaces the previous applicant review for that field. Extracted candidates and evidence stay intact.
+
+| Action | Example request | Result |
+| --- | --- | --- |
+| `confirm` | `{"action":"confirm","candidate_index":0}` | Explicitly accepts the normalized candidate. The index is zero-based in the field's `candidates` array and may be omitted for a `pending` field. |
+| `correct` | `{"action":"correct","candidate_index":0,"value":"125000"}` | Records a replacement value for a field with extracted candidates. The candidate index is optional. |
+| `manual` | `{"action":"manual","value":"125000"}` | Fills a field with no extracted candidates. The review has no candidate index or evidence. |
+
+For the correction example, the field status becomes `corrected` and its `review` contains:
+
+```json
+{
+  "action": "correct",
+  "candidate_index": 0,
+  "value": "125000",
+  "normalized_value": "125000"
+}
+```
+
+`review.value` holds the applicant's input for corrections and manual entries. It is `null` for confirmations, where `candidate_index` identifies the original candidate. An unnormalizable candidate requires an explicit correction. Invalid actions, out-of-range indices, and values that cannot be normalized return `422`.
+
+### GET /sessions/{session_id}/answers
+
+Send the session Bearer header with no request body. The `200 OK` response contains the questionnaire answers last saved for this session. Before the first save, it returns `{"answers":{}}`.
+
+### PUT /sessions/{session_id}/answers
+
+Send the session Bearer header and an `answers` JSON object. The `200 OK` response returns the saved object. Each PUT replaces the whole answer set. Send an empty object as `answers` to clear it. The backend accepts up to 50 question keys, each starting with a lowercase letter and containing up to 64 lowercase letters, digits, or underscores. Values may be booleans, finite numbers, strings of up to 500 characters, or `null`. Example question keys below illustrate the storage contract. The endpoint applies no scholarship eligibility rules.
+
+```json
+{
+  "answers": {
+    "applicant_state": "Fictional State",
+    "has_income_certificate": true,
+    "extra_notes": null
+  }
+}
+```
+
+## Structured fields and evidence
+
+| Document category | Field keys |
+| --- | --- |
+| `marksheet` | `student_name`, `father_name`, `mother_name`, `roll_number`, `date_of_birth`, `board`, `passing_year`, `stream`, `obtained_marks`, `maximum_marks` |
+| `income_certificate` | `applicant_name`, `parent_guardian_name`, `annual_family_income`, `certificate_number`, `issue_date`, `issuing_authority` |
+
+| Field status | Meaning |
+| --- | --- |
+| `missing` | No usable labeled candidate matched. The applicant may enter a value manually. |
+| `pending` | Candidates normalize to one value and still require applicant review. |
+| `ambiguous` | Candidates disagree or at least one cannot be normalized. Show the candidates and their evidence. |
+| `confirmed` | The applicant selected an extracted value. |
+| `corrected` | The applicant entered a replacement for an extracted field. |
+| `manual` | The applicant supplied a missing value. |
+
+All normalized field values are strings or `null`. Dates normalize to ISO date strings. Dates with ambiguous numeric day and month remain unnormalized. Marks and income use decimal strings, and roll and certificate identifiers preserve leading zeros. Annual family income requires an explicitly annual label or period. Monthly amounts are never converted to annual income.
+
+For OCR candidates, evidence references the original word blocks and encloses only the words that contain the value. The evidence confidence is the lowest available Tesseract word score among those words. Native PDF candidates use the original containing block box and have `ocr_confidence: null`. In candidate evidence, `block_indices` are zero-based indices into the document's full `blocks` array. This differs from the page-local `ocr_lines.word_indices`. Bounding boxes and page numbers follow the existing document coordinate conventions.
+
+On startup, existing marksheets and income certificates are backfilled from stored text and OCR lines where available. Older OCR uploads that lack stored lines may show missing fields and can be filled manually. Backfill leaves existing reviews intact. The label-based extractor does not infer values from unlabeled table cells.
 
 ## Document categories and extraction
 
@@ -174,6 +279,8 @@ A failed page can provide an `issue` value of `ocr_timeout`, `ocr_budget_exceede
 
 Native blocks retain the text and bounding boxes from PyMuPDF. OCR blocks contain one recognized word each. `ocr_confidence` is Tesseract's raw word score on a 0–100 scale, or `null` where unavailable and for native text. The score is an engine estimate. Low-confidence words are returned for review.
 
+Each newly processed OCR page includes `ocr_lines` for line-based field extraction. Lines follow Tesseract's layout groups, with spatial checks for large gaps and vertically separated words. Within a line, words are ordered left to right in the upright OCR raster. The line bounding box encloses its word boxes in the original evidence coordinate space. `word_indices` are zero-based indices into the OCR blocks for that page in their original `blocks` order. Filter by `page_number` and `extraction_method: "ocr"` before looking up an index. Use those word blocks for precise highlighting and confidence scores. Native pages, pages without OCR words, and previously stored pages without line data return an empty `ocr_lines` array.
+
 Page numbers start at 1. Every `bbox` is `[x0, y0, x1, y1]` with the origin at the top left, x increasing right and y increasing down.
 
 - For PDFs, dimensions and boxes are in the unrotated crop box, measured in PDF points (72 points per inch). Apply the PDF page rotation when overlaying boxes on a rotated preview. [PyMuPDF coordinate mapping](https://pymupdf.readthedocs.io/en/latest/grounding.html)
@@ -189,13 +296,13 @@ Endpoint errors contain a string `detail` field, for example `{"detail":"Session
 | --- | --- |
 | `400 Bad Request` | Malformed multipart upload. |
 | `401 Unauthorized` | Missing or invalid Bearer scheme. Includes `WWW-Authenticate: Bearer`. |
-| `404 Not Found` | Unknown, expired, or deleted session, or a token that does not match the session. |
+| `404 Not Found` | Unknown, expired, or deleted session, a token that does not match the session, or a document or field outside the session. |
 | `409 Conflict` | The session already contains five documents. |
 | `413 Content Too Large` | The file, multipart body, image dimension, or cumulative page limit was exceeded. |
 | `415 Unsupported Media Type` | Wrong request encoding, unsupported extension, mismatched or invalid content, encrypted PDF, or animated image. |
-| `422 Unprocessable Content` | Invalid path UUID, missing file field, or missing or unsupported category. |
+| `422 Unprocessable Content` | Invalid path UUID, missing file field, missing or unsupported category, invalid review action or value, or invalid questionnaire payload. |
 | `503 Service Unavailable` | Local storage is temporarily unavailable. If file deletion fails after access is revoked, cleanup retries automatically. |
 
 ## Planned endpoints
 
-The routes, payloads, and behavior for applicant answers, field confirmation, rule evaluation, and evidence-backed findings will be specified in a future phase.
+Rule evaluation and evidence-backed findings are planned for a future phase.

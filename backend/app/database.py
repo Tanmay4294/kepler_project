@@ -28,6 +28,20 @@ CREATE TABLE IF NOT EXISTS documents (
     pages_json TEXT NOT NULL DEFAULT '[]'
 );
 CREATE INDEX IF NOT EXISTS documents_session ON documents (session_id);
+
+CREATE TABLE IF NOT EXISTS document_fields (
+    id TEXT PRIMARY KEY,
+    document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    field_key TEXT NOT NULL,
+    candidates_json TEXT NOT NULL,
+    review_json TEXT,
+    UNIQUE(document_id, field_key)
+);
+
+CREATE TABLE IF NOT EXISTS applicant_answers (
+    session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    answers_json TEXT NOT NULL
+);
 """
 
 

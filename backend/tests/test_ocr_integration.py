@@ -60,6 +60,11 @@ def test_real_tesseract_upload(
             pytest.skip("Tesseract English language data unavailable")
         assert document["extraction_status"] == "extracted", document["pages"]
         assert document["pages"][0]["extraction_method"] == "ocr"
+        lines = document["pages"][0]["ocr_lines"]
+        assert any(line["text"].casefold() == "fictional marksheet" for line in lines)
+        assert sorted(index for line in lines for index in line["word_indices"]) == list(
+            range(len(document["blocks"]))
+        )
         mark = next(block for block in document["blocks"] if block["text"].casefold() == "marksheet")
         assert mark["ocr_confidence"] is not None
         # The first line is drawn near the top, to the right of the 70px left margin.

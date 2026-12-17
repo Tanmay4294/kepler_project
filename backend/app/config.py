@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import PositiveInt, field_validator
+from pydantic import Field, PositiveInt, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +8,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_FILES = 5
 MAX_PAGES = 30
+MAX_IMAGE_EDGE = 8000
+MAX_IMAGE_PIXELS = 20_000_000
+MAX_OCR_EDGE = 3500
+MAX_OCR_PIXELS = 10_000_000
+OCR_PAGE_TIMEOUT = 15.0
+OCR_DOCUMENT_TIMEOUT = 90.0
 
 
 class Settings(BaseSettings):
@@ -23,6 +29,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     session_ttl_seconds: PositiveInt = 86400
     cleanup_interval_seconds: PositiveInt = 60
+    tesseract_cmd: str | None = Field(default=None, validation_alias="TESSERACT_CMD")
 
     @field_validator("database_path", "storage_dir", mode="after")
     @classmethod

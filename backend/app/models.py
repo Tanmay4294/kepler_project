@@ -1,9 +1,9 @@
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, FiniteFloat
+from pydantic import BaseModel, Field, FiniteFloat
 
 
 class DocumentCategory(StrEnum):
@@ -15,7 +15,31 @@ class DocumentCategory(StrEnum):
 
 class ExtractionStatus(StrEnum):
     EXTRACTED = "extracted"
+    PARTIAL = "partial"
+    UNREADABLE = "unreadable"
+    OCR_UNAVAILABLE = "ocr_unavailable"
+    PROCESSING_FAILED = "processing_failed"
+    # Previously stored Phase 1 documents can still have this status.
     OCR_REQUIRED = "ocr_required"
+
+
+class ExtractionMethod(StrEnum):
+    NATIVE_PDF = "native_pdf"
+    OCR = "ocr"
+
+
+class DocumentType(StrEnum):
+    PDF = "pdf"
+    JPEG = "jpg"
+    PNG = "png"
+
+
+class ProcessingIssue(StrEnum):
+    OCR_BUSY = "ocr_busy"
+    OCR_TIMEOUT = "ocr_timeout"
+    OCR_BUDGET_EXCEEDED = "ocr_budget_exceeded"
+    OCR_ERROR = "ocr_error"
+    PDF_PAGE_ERROR = "pdf_page_error"
 
 
 class APIError(BaseModel):
@@ -39,6 +63,17 @@ class TextBlock(BaseModel):
     bbox: tuple[FiniteFloat, FiniteFloat, FiniteFloat, FiniteFloat]
     page_width: FiniteFloat
     page_height: FiniteFloat
+    extraction_method: ExtractionMethod = ExtractionMethod.NATIVE_PDF
+    ocr_confidence: Annotated[FiniteFloat, Field(ge=0, le=100)] | None = None
+
+
+class PageExtraction(BaseModel):
+    page_number: int
+    page_width: FiniteFloat | None = None
+    page_height: FiniteFloat | None = None
+    extraction_method: ExtractionMethod | None = None
+    extraction_status: ExtractionStatus
+    issue: ProcessingIssue | None = None
 
 
 class Document(BaseModel):
@@ -50,3 +85,5 @@ class Document(BaseModel):
     uploaded_at: datetime
     extraction_status: ExtractionStatus
     blocks: list[TextBlock]
+    file_type: DocumentType = DocumentType.PDF
+    pages: list[PageExtraction] = Field(default_factory=list)

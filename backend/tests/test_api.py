@@ -2,15 +2,21 @@ import sqlite3
 import time
 from collections.abc import Iterator
 from datetime import datetime
+from functools import partial
+from io import BytesIO
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from uuid import UUID, uuid4
 
 import pymupdf
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
+from packaging.version import Version
+from PIL import Image
 
 from backend.app.config import MAX_FILE_BYTES, Settings
+from backend.app.extraction import ocr
 from backend.app.main import create_app
 
 
@@ -45,12 +51,12 @@ def create_session(client: TestClient) -> tuple[str, dict[str, str]]:
 
 def pdf_bytes(
     pages: int = 1, *, scanned: bool = False, password: str | None = None,
-    rotated: bool = False,
+    rotated: bool = False, scanned_pages: tuple[int, ...] = (),
 ) -> bytes:
     with pymupdf.open() as pdf:
-        for _ in range(pages):
+        for page_number in range(1, pages + 1):
             page = pdf.new_page(width=300, height=400)
-            if scanned:
+            if scanned or page_number in scanned_pages:
                 with pymupdf.open() as source:
                     source_page = source.new_page(width=300, height=400)
                     source_page.insert_text((30, 50), FICTIONAL_TEXT)
@@ -139,6 +145,7 @@ def test_missing_and_cross_session_auth(client: TestClient) -> None:
     assert client.delete(url, headers=wrong_headers).status_code == 404
     assert client.get(f"{url}/documents", headers=wrong_headers).status_code == 404
     assert upload(client, url, wrong_headers, pdf_bytes()).status_code == 404
+    assert upload(client, url, wrong_headers, image_bytes(), "sample.png").status_code == 404
     assert client.get(url, headers=headers).status_code == 200
 
 
@@ -164,12 +171,160 @@ def test_digital_pdf_upload_and_extraction(client: TestClient, settings: Setting
     assert client.get(f"{url}/documents", headers=headers).json() == [document]
 
 
-def test_image_only_pdf_requires_ocr(client: TestClient) -> None:
+@pytest.fixture
+def mock_ocr(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("backend.app.services.document_service.discover_tesseract", lambda _: "mock")
+    monkeypatch.setattr(
+        ocr.pytesseract, "image_to_osd", lambda *args, **kwargs: {"rotate": 0, "orientation_conf": 0},
+    )
+    monkeypatch.setattr(
+        ocr.pytesseract, "image_to_data",
+        lambda *args, **kwargs: "left\ttop\twidth\theight\tconf\ttext\n50\t75\t100\t25\t28.5\tFictional\n",
+    )
+
+
+def image_bytes(file_format: str = "PNG", size: tuple[int, int] = (200, 150), *, orientation: int = 1) -> bytes:
+    buffer = BytesIO()
+    image = Image.new("L", size, "white")
+    exif = image.getexif()
+    exif[274] = orientation
+    image.save(buffer, format=file_format, exif=exif)
+    return buffer.getvalue()
+
+
+def test_image_only_pdf_is_processed_by_ocr(client: TestClient, mock_ocr: None) -> None:
     url, headers = create_session(client)
     response = upload(client, url, headers, pdf_bytes(scanned=True), category="income_certificate")
     assert response.status_code == 201
-    assert response.json()["extraction_status"] == "ocr_required"
-    assert response.json()["blocks"] == []
+    document = response.json()
+    assert document["extraction_status"] == "extracted"
+    assert document["pages"][0]["extraction_method"] == "ocr"
+    block, = document["blocks"]
+    assert block["ocr_confidence"] == 28.5
+    assert block["bbox"] == pytest.approx([12, 18, 36, 24])
+    assert client.get(f"{url}/documents", headers=headers).json() == [document]
+
+
+def test_mixed_pdf_keeps_native_and_ocr_pages(client: TestClient, mock_ocr: None) -> None:
+    url, headers = create_session(client)
+    response = upload(client, url, headers, pdf_bytes(pages=2, scanned_pages=(2,), rotated=True))
+    assert response.status_code == 201
+    result = response.json()
+    assert result["extraction_status"] == "extracted"
+    assert [page["extraction_method"] for page in result["pages"]] == ["native_pdf", "ocr"]
+    native, scanned = result["blocks"]
+    assert native["ocr_confidence"] is None
+    assert scanned["page_number"] == 2
+    assert scanned["bbox"] == pytest.approx([18, 364, 24, 388])
+
+
+@pytest.mark.parametrize(("extension", "fmt"), [("jpg", "JPEG"), ("jpeg", "JPEG"), ("png", "PNG")])
+def test_image_upload_and_deletion(
+    client: TestClient, settings: Settings, mock_ocr: None, extension: str, fmt: str,
+) -> None:
+    url, headers = create_session(client)
+    response = upload(client, url, headers, image_bytes(fmt), f"sample.{extension}")
+    assert response.status_code == 201
+    result = response.json()
+    assert result["page_count"] == 1
+    assert result["blocks"][0]["bbox"] == [50, 75, 150, 100]
+    assert result["file_type"] == ("jpg" if fmt == "JPEG" else "png")
+    assert client.delete(url, headers=headers).status_code == 204
+    assert_empty_storage(settings)
+
+
+def test_image_exif_and_osd_mapping(
+    client: TestClient, mock_ocr: None, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    url, headers = create_session(client)
+    monkeypatch.setattr(
+        ocr.pytesseract, "image_to_osd", lambda *args, **kwargs: {"rotate": 90, "orientation_conf": 20},
+    )
+    response = upload(client, url, headers, image_bytes("JPEG", orientation=6), "exif.jpg")
+    assert response.status_code == 201
+    block, = response.json()["blocks"]
+    assert (block["page_width"], block["page_height"]) == (150, 200)
+    assert block["bbox"] == [75, 50, 100, 150]
+
+
+def test_ocr_resize_preserves_image_coordinates(client: TestClient, mock_ocr: None) -> None:
+    url, headers = create_session(client)
+    response = upload(client, url, headers, image_bytes(size=(7000, 500)), "wide.png")
+    assert response.status_code == 201
+    block, = response.json()["blocks"]
+    assert block["bbox"] == [100, 150, 300, 200]
+    assert (block["page_width"], block["page_height"]) == (7000, 500)
+
+
+@pytest.mark.parametrize(("filename", "content", "status"), [
+    ("bad.png", b"broken", 415),
+    ("mismatch.jpg", image_bytes(), 415),
+    ("truncated.jpg", image_bytes("JPEG")[:-10], 415),
+    ("too-wide.png", image_bytes(size=(8001, 1)), 413),
+    ("too-many-pixels.png", image_bytes(size=(5000, 5000)), 413),
+])
+def test_invalid_images(
+    client: TestClient, settings: Settings, filename: str, content: bytes, status: int,
+) -> None:
+    url, headers = create_session(client)
+    assert upload(client, url, headers, content, filename).status_code == status
+    assert list(settings.storage_dir.iterdir()) == []
+
+
+def test_missing_tesseract_is_reported(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("backend.app.services.document_service.discover_tesseract", lambda _: None)
+    url, headers = create_session(client)
+    response = upload(client, url, headers, image_bytes(), "unavailable.png")
+    assert response.status_code == 201
+    result = response.json()
+    assert result["extraction_status"] == result["pages"][0]["extraction_status"] == "ocr_unavailable"
+    assert result["blocks"] == []
+
+
+def test_ocr_timeout_and_unreadable_page(
+    client: TestClient, mock_ocr: None, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def timeout(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("Tesseract process timeout")
+
+    url, headers = create_session(client)
+    monkeypatch.setattr(ocr.pytesseract, "image_to_data", timeout)
+    response = upload(client, url, headers, pdf_bytes(pages=2, scanned_pages=(2,)))
+    assert response.status_code == 201
+    result = response.json()
+    assert result["extraction_status"] == "partial"
+    assert result["pages"][1]["extraction_status"] == "processing_failed"
+    assert result["pages"][1]["issue"] == "ocr_timeout"
+    assert [block["page_number"] for block in result["blocks"]] == [1]
+
+    monkeypatch.setattr(ocr.pytesseract, "image_to_data", lambda *args, **kwargs: "")
+    response = upload(client, url, headers, image_bytes(), "blank.png")
+    assert response.status_code == 201
+    result = response.json()
+    assert result["extraction_status"] == result["pages"][0]["extraction_status"] == "unreadable"
+    assert result["blocks"] == []
+
+
+def test_ocr_temporary_files_removed_on_timeout(
+    client: TestClient, mock_ocr: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    work = tmp_path / "ocr-work"
+    work.mkdir()
+    wrapper = ocr.pytesseract.pytesseract
+    monkeypatch.setattr(wrapper, "NamedTemporaryFile", partial(NamedTemporaryFile, dir=work))
+    monkeypatch.setattr(wrapper, "get_tesseract_version", lambda **kwargs: Version("5.4.0"))
+    monkeypatch.setattr(ocr.pytesseract, "image_to_data", wrapper.image_to_data)
+
+    def timeout(**kwargs: str) -> None:
+        assert Path(kwargs["input_filename"]).is_file()
+        raise RuntimeError("Tesseract process timeout")
+
+    monkeypatch.setattr(wrapper, "run_tesseract", timeout)
+    url, headers = create_session(client)
+    response = upload(client, url, headers, image_bytes(), "timeout.png")
+    assert response.status_code == 201
+    assert response.json()["pages"][0]["issue"] == "ocr_timeout"
+    assert list(work.iterdir()) == []
 
 
 @pytest.mark.parametrize("kind", ["fake", "corrupted", "encrypted", "empty-password", "extension"])
@@ -262,3 +417,29 @@ def test_startup_purges_expired_sessions_and_orphans(settings: Settings) -> None
     (settings.storage_dir / f"{uuid4()}.pdf").write_bytes(pdf_bytes())
     with TestClient(create_app(settings)):
         assert_empty_storage(settings)
+
+
+def test_phase_one_storage_migrates_without_reprocessing(settings: Settings) -> None:
+    with TestClient(create_app(settings)) as client:
+        url, headers = create_session(client)
+        response = upload(client, url, headers, pdf_bytes())
+        assert response.status_code == 201
+        document_id = response.json()["id"]
+
+    with sqlite3.connect(settings.database_path) as connection:
+        connection.execute("ALTER TABLE documents DROP COLUMN file_type")
+        connection.execute("ALTER TABLE documents DROP COLUMN pages_json")
+        connection.execute(
+            """UPDATE documents
+               SET blocks_json = json_remove(blocks_json, '$[0].ocr_confidence', '$[0].extraction_method')"""
+        )
+
+    with TestClient(create_app(settings)) as client:
+        document, = client.get(f"{url}/documents", headers=headers).json()
+        assert document["id"] == document_id
+        assert document["file_type"] == "pdf"
+        assert document["pages"] == []
+        assert document["blocks"][0]["extraction_method"] == "native_pdf"
+        assert document["blocks"][0]["ocr_confidence"] is None
+        assert client.delete(url, headers=headers).status_code == 204
+    assert_empty_storage(settings)

@@ -23,7 +23,9 @@ CREATE TABLE IF NOT EXISTS documents (
     page_count INTEGER NOT NULL,
     extraction_status TEXT NOT NULL,
     blocks_json TEXT NOT NULL,
-    uploaded_at REAL NOT NULL
+    uploaded_at REAL NOT NULL,
+    file_type TEXT NOT NULL DEFAULT 'pdf',
+    pages_json TEXT NOT NULL DEFAULT '[]'
 );
 CREATE INDEX IF NOT EXISTS documents_session ON documents (session_id);
 """
@@ -37,6 +39,12 @@ class Database:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.transaction() as connection:
             connection.executescript(SCHEMA)
+        with self.transaction(write=True) as connection:
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(documents)")}
+            if "file_type" not in columns:
+                connection.execute("ALTER TABLE documents ADD COLUMN file_type TEXT NOT NULL DEFAULT 'pdf'")
+            if "pages_json" not in columns:
+                connection.execute("ALTER TABLE documents ADD COLUMN pages_json TEXT NOT NULL DEFAULT '[]'")
 
     @contextmanager
     def transaction(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:

@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 from fastapi import HTTPException
 
 from ..database import Database
-from ..models import CreatedSession, Session
+from ..models import CreatedSession, DocumentType, Session
 
 
 logger = logging.getLogger(__name__)
@@ -20,8 +20,8 @@ def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def document_path(storage_dir: Path, document_id: UUID) -> Path:
-    return storage_dir / f"{document_id}.pdf"
+def document_path(storage_dir: Path, document_id: UUID, file_type: DocumentType) -> Path:
+    return storage_dir / f"{document_id}.{file_type}"
 
 
 class SessionService:
@@ -102,10 +102,12 @@ class SessionService:
     def _purge(self, session_id: UUID) -> bool:
         with self.database.transaction(write=True) as connection:
             documents = connection.execute(
-                "SELECT id FROM documents WHERE session_id = ?", (str(session_id),)
+                "SELECT id, file_type FROM documents WHERE session_id = ?", (str(session_id),)
             )
             for document in documents:
-                document_path(self.storage_dir, UUID(document["id"])).unlink(missing_ok=True)
+                document_path(
+                    self.storage_dir, UUID(document["id"]), DocumentType(document["file_type"])
+                ).unlink(missing_ok=True)
             result = connection.execute(
                 "DELETE FROM sessions WHERE id = ? AND status = 'deleting'", (str(session_id),)
             )

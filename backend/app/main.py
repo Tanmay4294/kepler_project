@@ -28,7 +28,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings if settings is not None else Settings()
     database = Database(settings.database_path)
     session_service = SessionService(database, settings.storage_dir, settings.session_ttl_seconds)
-    document_service = DocumentService(session_service)
+    document_service = DocumentService(session_service, settings.tesseract_cmd)
 
     def clean_storage() -> None:
         try:

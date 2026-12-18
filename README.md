@@ -108,6 +108,18 @@ To try Upload, use `samples/packets/pack_01_clean/marksheet.pdf` and `income.pdf
 - `DELETE /sessions/{id}` deletes the session.
 - Page images: `GET /sessions/{id}/documents/{doc}/pages/{page}.png`. Highlight boxes are fractions (0 to 1) of the page image, origin top-left. The live app never invents coordinates.
 
+### Troubleshooting the real backend
+
+| Symptom | What to check |
+|---|---|
+| Every request fails in the browser | Check the API address, backend process and CORS preflight for the exact Vite origin. |
+| Upload returns 422 | Compare multipart field names and slot values with the backend schema. |
+| Confirm has no fields or image | Inspect the fields response and the PNG request for the same document and page. |
+| Highlight is misplaced | Check page orientation, crop and normalized coordinates against the displayed PNG. |
+| Report is empty | Inspect the check route, findings array and uppercase status values. |
+| Delete reports a connection problem | Inspect authorization, the HTTP status and the empty 204 response. |
+| Evidence has no highlighted region | Inspect the finding value's document, page and optional box. An unknown location has no highlight. |
+
 ## Make the sample packets
 
 ```bash
@@ -149,7 +161,16 @@ Name matching: ignore only letter case and extra spaces. Initials and spelling d
 
 ## Evaluation
 
-Results are written by the teammate's evaluation script, one file per packet:
+Start the backend, then run the frontend contract against the development packets from the repository root:
+
+```bash
+python -m pip install requests
+python tools/run_packets.py --split development
+```
+
+The runner uses `http://localhost:8000` by default. Use `--api` for another address and `--out` for a fresh results directory. Each packet gets its own session. Fields that need review stay unconfirmed. A failed request or invalid response gives a nonzero exit code and the packet receives no score file. Score a run only after all packets complete successfully. Use a fresh, empty results directory for the final run.
+
+Each completed packet produces one file:
 
 ```
 results/<packet id>.json

@@ -1,6 +1,6 @@
 # FormGuard
 
-FormGuard is a pre-submission checker for fresh applicants to the PM-USP Central Sector Scheme of Scholarship (CSSS). A student answers eligibility questions, uploads documents, confirms the values read from them, and gets source-backed warnings that show what to fix, where on the document, and which official rule applies.
+FormGuard helps fresh applicants to the PM-USP Central Sector Scheme of Scholarship (CSSS) prepare an application. Applicants can save questionnaire answers, upload documents, and review extracted values against their source pages. Scholarship rule evaluation is planned. The real application shows a report availability message after document review.
 
 **One-line pitch:** Find the mistake before the scholarship officer does.
 
@@ -38,13 +38,12 @@ All screenshots use fictional SPECIMEN data in mock mode. There is no real appli
 
 ![Mobile report screen](docs/screenshots/07-mobile-report.png)
 
-## What FormGuard checks
+## Document review
 
-- Required documents are present and readable.
-- Eligibility answers are checked against the rulebook (course type, gap year, family income, other scholarships, category, disability).
-- Names, father's name, date of birth and roll number are compared between answers and documents where available.
-- Results are grouped as **Needs attention**, **Manual verification**, **Passed** and **Not applicable**, each with an icon and words.
-- Every warning links the rule, the compared values, the highlighted document region (when the backend provides a box), the official source and a next step.
+- View upload and extraction status, remove documents, and upload replacements. Missing documents can stay unresolved.
+- Review labeled marksheet and income certificate fields against authenticated previews. Applicants can select an extracted candidate, enter a correction, or fill a field with no candidates.
+- Ambiguous dates can be corrected with an explicit ISO date. Suggested income punctuation repairs require explicit confirmation or correction. OCR confidence is an engine estimate.
+- The separate fictional demo illustrates future report categories and evidence links.
 
 ## What it cannot check
 
@@ -52,27 +51,26 @@ All screenshots use fictional SPECIMEN data in mock mode. There is no real appli
 - Whether the institute is recognised with active AISHE status.
 - Whether the bank account is Aadhaar-seeded.
 
-These are marked "Check yourself". FormGuard does not guess them. It does not promise approval, does not check forgery, and does not submit anything to the portal.
+Applicants should verify these separately. FormGuard prepares the packet for an applicant to submit themselves.
 
 ## Privacy and session controls
 
 - Documents are read on the FormGuard server and are not sent to an AI service.
 - A visible **Delete session** button sits in the header on every screen while a session is open. On narrow screens it spans the header width.
-- A session expires after 15 minutes with no clicks, keys or scrolling.
-- Deleting a session, or letting it expire, clears the answers, documents, fields and results in the browser and shows a "Nothing was kept" message on Welcome.
-- If the server answers 404 because the session has expired, the app clears local state and returns to Welcome with: "Your session expired. Nothing was kept. Start again."
-- Progress is kept in memory only. A browser refresh starts over; it is not restored.
+- Server sessions expire after 24 hours by default. Set `FORMGUARD_SESSION_TTL_SECONDS` to configure that lifetime. The browser also requests deletion after 15 minutes of inactivity.
+- Confirmed deletion or session expiry clears the browser’s answers, documents, tokens and previews. When an idle deletion cannot be confirmed, the browser still clears local data and reports that server deletion was unconfirmed.
+- Progress and credentials live in memory. Refreshing starts the browser flow over. Any prior server session follows the server expiry and cleanup settings.
 
 ## Project layout
 
 - `frontend/` — React + Vite app
   - `src/pages/` — Welcome, Questions, Upload, Confirm, Report, Evidence
-  - `src/components/HighlightViewer.jsx` — page image and highlight box
-  - `src/api/` — `api.js` (real client), `mockApi.js` (mock mode), `fixtures.json`
-  - `src/lib/` — document rules (`docs.js`), demo answers (`demo.js`)
+  - `src/components/` — authenticated preview and highlight box
+  - `src/api/` — authenticated client, mode selection, and fictional mock
+  - `src/lib/` — document category mapping, review adapters, and demo answers
   - `src/state/session.jsx` — session state, stale marking, confirmations
   - `src/styles/` — `tokens.css` palette and `app.css` layout
-- `backend/` — FastAPI backend, OCR and rule engine (owned by the other teammate; not in this repository yet)
+- `backend/` — FastAPI sessions, uploads, OCR, field review, and previews
 - `tools/samples.py` — generates fictional SPECIMEN packets
 - `tools/mock_pages.py` — makes mock-mode page images for the Confirm screen
 - `samples/packets/` — 10 development packets with `expected.json`
@@ -82,41 +80,39 @@ These are marked "Check yourself". FormGuard does not guess them. It does not pr
 
 ## Run locally
 
-Install Node.js (current LTS). Python 3.11+ is needed for the sample tools.
+Install Python 3.12, a current Node.js LTS release, and Tesseract 5 with English data for scanned files. PDFs with usable embedded text can be read without Tesseract. See the [OCR setup in the API contract](docs/api_contract.md#install-and-configure-tesseract).
 
-```bash
-cd frontend
-npm ci
-npm run dev:mock
+From the repository root in PowerShell, set up and start the backend.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open the address Vite prints (normally `http://localhost:5173`).
+In a second PowerShell window, start the real frontend.
 
-The committed `frontend/.env.mock` enables the development mock. Use `npm run build:mock` for a mock build. To use the real backend, start it separately and run `npm run dev` (or `npm run build` for production). The API defaults to `http://localhost:8000`. Set `VITE_API_URL` in `frontend/.env.local` to use a different address.
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
 
-To try Upload, use `samples/packets/pack_01_clean/marksheet.pdf` and `income.pdf`.
+Open `http://127.0.0.1:5173`. Set `VITE_API_URL` in `frontend/.env.local` for a different backend address. See [frontend setup](frontend/README.md) for the production build, tests, and explicit mock commands.
 
 ## API contract used by the frontend
 
-[Phase B contract review](https://github.com/Tanmay4294/kepler_project/issues/1) tracks the backend owner's written answers and corrections for all eleven items.
-
-- `POST /sessions` creates a session.
-- `PUT /sessions/{id}/answers` saves answers (`course`, `gap_year`, `income`, `other_scholarship`, `category`, `has_disability`, `board_list`, `name_aadhaar`, `father_aadhaar`, `dob_aadhaar`, `roll_typed`).
-- `POST /sessions/{id}/documents` uploads a file with form fields `slot` and `file` (PDF, JPG or PNG, up to 5 MB).
-- `GET` and `PUT /sessions/{id}/fields` load and save extracted fields.
-- `POST /sessions/{id}/check` runs the checks.
-- `DELETE /sessions/{id}` deletes the session.
-- Page images: `GET /sessions/{id}/documents/{doc}/pages/{page}.png`. Highlight boxes are fractions (0 to 1) of the page image, origin top-left. The live app never invents coordinates.
+The browser uses the token returned by `POST /sessions` as a Bearer credential for protected routes. It saves answers under `{"answers": {...}}`, uploads multipart `category` and `file`, and submits individual field reviews. The document preview route returns a PNG. The browser divides source boxes by the matching page dimensions and displays the image using a temporary URL. For route schemas and error responses, see the [API contract](docs/api_contract.md).
 
 ### Troubleshooting the real backend
 
 | Symptom | What to check |
 |---|---|
 | Every request fails in the browser | Check the API address, backend process and CORS preflight for the exact Vite origin. |
-| Upload returns 422 | Compare multipart field names and slot values with the backend schema. |
+| Upload returns 422 | Check the multipart `category` field and ensure a file was selected. |
 | Confirm has no fields or image | Inspect the fields response and the PNG request for the same document and page. |
 | Highlight is misplaced | Check page orientation, crop and normalized coordinates against the displayed PNG. |
-| Report is empty | Inspect the check route, findings array and uppercase status values. |
+| Report says verification is unavailable | Document review is complete or can be continued. The rule engine is still pending. |
 | Delete reports a connection problem | Inspect authorization, the HTTP status and the empty 204 response. |
 | Evidence has no highlighted region | Inspect the finding value's document, page and optional box. An unknown location has no highlight. |
 
@@ -129,7 +125,7 @@ python tools/samples.py
 
 This generates the ten development packets (01–10) in `samples/packets/`. Each contains fictional SPECIMEN documents and an `expected.json` with API-ready answers and expected findings. The expected findings cover R4, R7 and R8.
 
-The evaluator keeps packets 11–30 and their generator inputs in the ignored local folder `samples/held_out/`. The checker author should use only the development packets until the checker is frozen for the final run. The reserved cases appeared in earlier Git history. If they informed tuning, disclose that when reporting results. On the evaluator's machine, `python tools/samples.py --held-out` regenerates them and `python eval/score.py samples/held_out results` scores the final backend output.
+Packets 11–30 are generated into the ignored local folder `samples/held_out/`. All 30 packets were inspected during extraction development and are development and regression data. Use a newly created, independently reserved set for any future independent evaluation.
 
 Across both splits:
 
@@ -161,33 +157,9 @@ Name matching: ignore only letter case and extra spaces. Initials and spelling d
 
 ## Evaluation
 
-Start the backend, then run the frontend contract against the development packets from the repository root:
+The frontend contract tests run with `npm.cmd test` from `frontend/`. Run the backend regression suite from the repository root with `.\.venv\Scripts\python.exe -m pytest backend/tests`.
 
-```bash
-python -m pip install requests
-python tools/run_packets.py --split development
-```
-
-The runner uses `http://localhost:8000` by default. Use `--api` for another address and `--out` for a fresh results directory. Each packet gets its own session. Fields that need review stay unconfirmed. A failed request or invalid response gives a nonzero exit code and the packet receives no score file. Score a run only after all packets complete successfully. Use a fresh, empty results directory for the final run.
-
-Each completed packet produces one file:
-
-```
-results/<packet id>.json
-{"findings": [{"rule_id": "R8", "status": "FIX"}]}
-```
-
-Statuses are `FIX`, `CHECK`, `PASS` and `NA`. Score the results against `expected.json` from the project root:
-
-```bash
-python eval/score.py samples/packets results
-```
-
-The scorer prints planted issues caught, clean packets with a false FIX warning, a breakdown by split and rule, missing results, and every miss and false alarm. It was checked on temporary results only.
-
-### Measured results
-
-**Not measured yet on the real rule engine.** The backend is not connected, and the mock always returns the same R8 finding. Do not quote accuracy numbers until `eval/score.py` is run on real backend output. Synthetic packet results do not prove real-world accuracy or rejection prevention.
+`tools/run_packets.py` uses the earlier prototype contract and expects a scholarship check endpoint. Update the runner once the rule engine is available before using it with `eval/score.py`. There are currently no measured rule-engine results.
 
 Usability tests: **not run yet.** Use `eval/usability_record.md` and record real times, completions, hesitations and misreads.
 
@@ -200,13 +172,13 @@ Usability tests: **not run yet.** Use `eval/usability_record.md` and record real
 
 ## Known limitations and open gaps
 
-- **Development mock.** The mock compares the typed father’s name with the saved marksheet field. Correct the field, confirm it and rerun to clear the R8 warning. Use the real backend for the final demo and evaluation.
+- **Scholarship verification.** The real frontend has no rule results until the backend implements verification. The separate demo can simulate a name mismatch using fictional values.
 - **Refresh loses the session.** State is in memory; a browser reload returns to Welcome.
 - **No PDF report export yet.**
 - **No public deployment yet.** The app has been tested locally at `http://127.0.0.1:5173`.
 - **English only.** Printed English documents and PDF/JPG/PNG; no Hindi UI, no handwriting support, no other schemes.
-- The frontend answer and result contract (statuses, field shape, box format, page-image URLs) still needs final confirmation with the teammate.
+- Structured field extraction currently covers marksheets and income certificates. Category and disability documents can be uploaded and previewed.
 
 ## Project summary (for the submission form)
 
-> FormGuard is a pre-submission checker for fresh applicants to the PM-USP Central Sector Scheme of Scholarship (CSSS). It checks answers and documents against a versioned rulebook, lets the student confirm every extracted value, and shows each warning with the rule, the highlighted place on the document and a next step. What it cannot verify is marked for manual checking. The demo uses fictional SPECIMEN documents, and FormGuard is not an official verification. Built with Kepler.
+> FormGuard helps fresh applicants to the PM-USP Central Sector Scheme of Scholarship (CSSS) prepare their documents. It extracts labeled values, shows their locations on the source page, and lets applicants confirm or correct them. Scholarship rule verification is planned. The demo uses fictional SPECIMEN documents.

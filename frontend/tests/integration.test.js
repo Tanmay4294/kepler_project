@@ -1,0 +1,166 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ApiError, createRealApi, isMockMode } from "../src/api/realApi.js";
+import { DOCUMENT_CATEGORIES, missingSlots, validateFile } from "../src/lib/docs.js";
+import { adaptField, adaptFindings, evidenceBox, isReviewed, reviewUpdate } from "../src/lib/review.js";
+
+const session = { id: "test-session", access_token: "test-token", expires_at: "2026-12-19T00:00:00Z" };
+
+function serve(...responses) {
+  const calls = [];
+  const api = createRealApi("http://127.0.0.1:8000/", async (url, options) => {
+    calls.push({ url, ...options });
+    assert.ok(responses.length, "unexpected HTTP request");
+    const next = responses.shift();
+    if (next instanceof Error) throw next;
+    return next;
+  });
+  return { api, calls };
+}
+
+test("session creation keeps tokens private and sends wrapped, authenticated answers", async () => {
+  const { api, calls } = serve(Response.json(session, { status: 201 }), Response.json({ answers: {} }));
+  assert.deepEqual(await api.createSession(), { id: session.id, expiresAt: session.expires_at });
+  await api.saveAnswers(session.id, { name_aadhaar: "FICTIONAL SPECIMEN", has_disability: false });
+  assert.equal(calls[0].headers.has("Authorization"), false);
+  assert.equal(calls[1].url, "http://127.0.0.1:8000/sessions/test-session/answers");
+  assert.equal(calls[1].headers.get("Authorization"), "Bearer test-token");
+  assert.equal(calls[1].method, "PUT");
+  assert.deepEqual(JSON.parse(calls[1].body), { answers: { name_aadhaar: "FICTIONAL SPECIMEN", has_disability: false } });
+});
+
+test("all upload slots send the backend category and retain the upload metadata", async () => {
+  const expected = ["marksheet", "income_certificate", "category_certificate", "disability_certificate"];
+  const documents = expected.map((category, index) => ({
+    id: `doc-${index}`, category, original_filename: "specimen.pdf", page_count: 1,
+    extraction_status: "extracted", pages: [{ page_number: 1 }],
+  }));
+  const { api, calls } = serve(Response.json(session), ...documents.map((doc) => Response.json(doc, { status: 201 })));
+  await api.createSession();
+  const file = new File(["fictional"], "specimen.pdf", { type: "application/octet-stream" });
+  assert.equal(validateFile(file), null);
+  for (const [index, slot] of Object.keys(DOCUMENT_CATEGORIES).entries()) {
+    assert.deepEqual(await api.uploadDocument(session.id, slot, file), documents[index]);
+    const call = calls[index + 1];
+    assert.deepEqual([...call.body.keys()], ["category", "file"]);
+    assert.equal(call.body.get("category"), expected[index]);
+    assert.equal(call.body.get("file").name, file.name);
+    assert.equal(call.headers.get("Authorization"), "Bearer test-token");
+    assert.equal(call.headers.has("Content-Type"), false);
+  }
+  assert.deepEqual(missingSlots([{ slot: "income" }, { slot: "disability" }], documents.slice(0, 2)), [
+    { slot: "disability" },
+  ]);
+});
+
+test("individual deletion and authenticated image preview use the actual routes", async () => {
+  const { api, calls } = serve(Response.json(session), new Response("PNG data", {
+    headers: { "Content-Type": "image/png" },
+  }), new Response(null, { status: 204 }));
+  await api.createSession();
+  const png = await api.previewPage(session.id, "document", 2);
+  assert.equal(png.type, "image/png");
+  assert.equal(await api.deleteDocument(session.id, "document"), null);
+  assert.ok(calls[1].url.endsWith("/documents/document/pages/2.png"));
+  assert.ok(calls[2].url.endsWith("/documents/document"));
+  assert.equal(calls[2].method, "DELETE");
+  for (const call of calls.slice(1)) {
+    assert.equal(call.headers.get("Authorization"), "Bearer test-token");
+    assert.equal(call.cache, "no-store");
+  }
+});
+
+test("resource 404 preserves authorization while confirmed session loss clears it", async () => {
+  const { api, calls } = serve(
+    Response.json(session),
+    Response.json({ detail: "Document not found" }, { status: 404 }),
+    Response.json({ detail: "Not Found" }, { status: 404 }),
+    Response.json({ detail: "Session not found" }, { status: 404 }),
+  );
+  await api.createSession();
+  await assert.rejects(api.deleteDocument(session.id, "absent"), { status: 404, sessionGone: false });
+  await assert.rejects(api.getFields(session.id), { status: 404, sessionGone: false });
+  await assert.rejects(api.getSession(session.id), { status: 404, sessionGone: true });
+  await assert.rejects(api.listDocuments(session.id), { status: 401, sessionGone: true });
+  assert.equal(calls.length, 4);
+  assert.equal(calls[3].headers.get("Authorization"), "Bearer test-token");
+});
+
+test("explicit session deletion forgets the credential only after a successful response", async () => {
+  const { api, calls } = serve(
+    Response.json(session), new Error("offline"), new Response(null, { status: 204 }),
+  );
+  await api.createSession();
+  await assert.rejects(api.deleteSession(session.id), { status: 0, sessionGone: false });
+  assert.equal(await api.deleteSession(session.id), null);
+  assert.equal(calls[2].headers.get("Authorization"), "Bearer test-token");
+  await assert.rejects(api.getSession(session.id), { sessionGone: true });
+  assert.equal(calls.length, 3);
+});
+
+test("structured validation preserves field paths and omits submitted values", async () => {
+  const { api } = serve(Response.json(session), Response.json({
+    detail: [{ loc: ["body", "value"], type: "string_too_long", input: "fictional applicant input" }],
+  }, { status: 422 }));
+  await api.createSession();
+  await assert.rejects(api.saveField(session.id, "field", { action: "correct", value: "Example" }), (err) => {
+    assert.ok(err instanceof ApiError);
+    assert.deepEqual(err.validation, [{ path: ["body", "value"], code: "string_too_long" }]);
+    assert.doesNotMatch(err.message, /fictional applicant input/);
+    return true;
+  });
+});
+
+test("ambiguous, corrected and missing fields retain source candidates and review provenance", async () => {
+  const evidence = { document_id: "doc", page_number: 2, bbox: [20, 50, 120, 100], ocr_confidence: 84 };
+  const field = adaptField({
+    id: "field", document_id: "doc", category: "marksheet", key: "date_of_birth",
+    status: "ambiguous", candidates: [
+      { original_value: "03/04/2008", normalized_value: null, evidence },
+      { original_value: "2008-03-04", normalized_value: "2008-03-04", evidence },
+    ], review: null,
+  });
+  assert.equal(field.label, "Date of birth");
+  assert.equal(field.candidates[0].evidence.ocr_confidence, 84);
+  assert.equal(isReviewed(field), false);
+  const update = reviewUpdate(field, { index: 0, value: "2008-04-03" });
+  const saved = { ...field, status: "corrected", review: { ...update, normalized_value: "2008-04-03" } };
+  const { api, calls } = serve(Response.json(session), Response.json(saved));
+  await api.createSession();
+  const result = await api.saveField(session.id, field.id, update);
+  assert.equal(isReviewed(adaptField(result)), true);
+  assert.deepEqual(result.candidates, field.candidates);
+  assert.ok(calls[1].url.endsWith("/fields/field"));
+  assert.deepEqual(JSON.parse(calls[1].body), { action: "correct", candidate_index: 0, value: "2008-04-03" });
+  assert.deepEqual(reviewUpdate(field, { index: 1, confirm: true }), { action: "confirm", candidate_index: 1 });
+  assert.deepEqual(reviewUpdate({ status: "missing", candidates: [] }, { value: " Specimen " }), {
+    action: "manual", value: "Specimen",
+  });
+});
+
+test("evidence uses the dimensions of the matching page and leaves absent boxes empty", () => {
+  const evidence = { page_number: 2, bbox: [20, 50, 120, 100] };
+  const page = { page_number: 2, page_width: 200, page_height: 500 };
+  assert.deepEqual(evidenceBox(evidence, page), { x: 0.1, y: 0.1, w: 0.5, h: 0.1 });
+  assert.equal(evidenceBox(evidence, { ...page, page_number: 1 }), null);
+  assert.equal(evidenceBox(evidence, { ...page, page_height: null }), null);
+  assert.equal(evidenceBox(null, page), null);
+});
+
+test("real verification is unavailable and mock mode requires both explicit settings", async () => {
+  const { api, calls } = serve();
+  assert.equal(api.verificationAvailable, false);
+  await assert.rejects(api.check("test"), { status: 501 });
+  assert.equal(calls.length, 0);
+  assert.equal(isMockMode("production", "1"), false);
+  assert.equal(isMockMode("mock", "0"), false);
+  assert.equal(isMockMode("mock", "1"), true);
+});
+
+test("future findings map statuses while preserving separate IDs for a shared rule", () => {
+  const statuses = ["passed", "needs_attention", "manual_review", "insufficient_information", "not_applicable"];
+  const result = adaptFindings({ findings: statuses.map((status, id) => ({ status, id, rule_id: "R8" })) });
+  assert.deepEqual(result.map((finding) => finding.status), ["PASS", "FIX", "CHECK", "CHECK", "NA"]);
+  assert.deepEqual(result.map((finding) => finding.id), [0, 1, 2, 3, 4]);
+  assert.ok(result.every((finding) => finding.rule_id === "R8"));
+});

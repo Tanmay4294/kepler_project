@@ -8,6 +8,7 @@
     "dev:mock": "vite --mode mock",
     "build:mock": "vite build --mode mock",
     "build": "vite build",
+    "test": "node --test",
     "lint": "oxlint",
     "preview": "vite preview"
   },

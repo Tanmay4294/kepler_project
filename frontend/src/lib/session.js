@@ -1,14 +1,14 @@
-import { ApiError } from "../api/api.js";
+import { api, ApiError } from "../api/api.js";
 
 export const SESSION_EXPIRED_NOTICE =
-  "Your session expired. Nothing was kept. Start again.";
+  "This session is no longer available. FormGuard cleared it from this browser.";
 
 export function isSessionGone(err) {
-  return err instanceof ApiError && err.status === 404;
+  return err instanceof ApiError && err.sessionGone;
 }
 
 // The session is gone (expired or deleted). Clear local state and start over.
-export function goExpired(dispatch, navigate) {
-  dispatch({ type: "RESET", notice: SESSION_EXPIRED_NOTICE });
-  navigate("/", { replace: true });
+export function goExpired(dispatch, sessionId) {
+  api.forgetSession(sessionId);
+  dispatch({ type: "RESET", sessionId, notice: SESSION_EXPIRED_NOTICE });
 }

@@ -75,8 +75,14 @@ button:disabled {
   height: auto;
 }
 
+.page-image {
+  position: relative;
+  overflow: hidden;
+}
+
 .highlight {
   position: absolute;
+  box-sizing: border-box;
   pointer-events: none;
   border-radius: 4px;
   border: 3px solid #f59e0b;
@@ -86,7 +92,7 @@ button:disabled {
 .split {
   display: grid;
   gap: 24px;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
 @media (max-width: 800px) {

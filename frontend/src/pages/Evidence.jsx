@@ -1,22 +1,27 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/api.js";
-import HighlightViewer from "../components/HighlightViewer.jsx";
+import DocumentPreview from "../components/DocumentPreview.jsx";
+import { evidenceBox } from "../lib/review.js";
 import { StatusBadge } from "./Report.jsx";
 import { useSession } from "../state/sessionContext.js";
 
 export default function Evidence() {
   const { state } = useSession();
   const navigate = useNavigate();
-  const { ruleId } = useParams();
-  const finding = state.findings.find((f) => f.rule_id === ruleId);
+  const { findingId } = useParams();
+  const finding = state.findings.find((f) => f.id === findingId);
   const values = finding?.values ?? [];
-  const withDoc = values.filter((v) => v.document);
-  const [shownLabel, setShownLabel] = useState(null);
-  const shown =
-    withDoc.find((v) => v.label === shownLabel) ?? withDoc[0] ?? null;
+  const hasDocument = (value) => Boolean(value.evidence?.document_id || (api.mode === "mock" && value.document));
+  const [shownIndex, setShownIndex] = useState(null);
+  const shown = values[shownIndex] ?? values.find(hasDocument);
+  const documentId = shown?.evidence?.document_id ?? (api.mode === "mock" ? shown?.document : null);
+  const page = shown?.evidence?.page_number ?? shown?.page;
+  const metadata = state.docs.find((doc) => doc.id === documentId)?.pages.find((item) => item.page_number === page);
+  const box = api.mode === "mock" ? shown?.box : evidenceBox(shown?.evidence, metadata);
 
   if (!state.sessionId) return <Navigate to="/" replace />;
+  if (!api.verificationAvailable) return <Navigate to="/report" replace />;
 
   if (!finding) {
     return (
@@ -49,11 +54,7 @@ export default function Evidence() {
               Showing <b>{shown.label}</b>
               {shown.page ? ` · page ${shown.page}` : ""}
             </p>
-            <HighlightViewer
-              box={shown.box}
-              label={shown.label}
-              src={api.pageUrl(state.sessionId, shown.document, shown.page)}
-            />
+            <DocumentPreview documentId={documentId} page={page} box={box} label={shown.label} />
           </div>
         )}
 
@@ -85,11 +86,11 @@ export default function Evidence() {
                     <th scope="row">{v.label}</th>
                     <td>{v.value}</td>
                     <td>
-                      {v.document && (
+                      {hasDocument(v) && (
                         <button
                           type="button"
                           className="btn-secondary btn-small"
-                          onClick={() => setShownLabel(v.label)}
+                          onClick={() => setShownIndex(index)}
                         >
                           Show on document
                         </button>

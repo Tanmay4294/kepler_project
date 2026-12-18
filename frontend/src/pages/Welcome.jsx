@@ -15,11 +15,11 @@ export default function Welcome() {
     setBusy(mode);
     setError(null);
     try {
-      const { session_id } = await api.createSession();
-      dispatch({ type: "SESSION", id: session_id });
+      const { id, expiresAt } = await api.createSession();
+      dispatch({ type: "SESSION", id, expiresAt });
       if (mode === "demo") {
-        await api.saveAnswers(session_id, DEMO_ANSWERS);
-        dispatch({ type: "ANSWERS", answers: DEMO_ANSWERS });
+        await api.saveAnswers(id, DEMO_ANSWERS);
+        dispatch({ type: "ANSWERS", sessionId: id, answers: DEMO_ANSWERS });
         navigate("/upload", { state: { demo: true } });
       } else {
         navigate("/questions");
@@ -39,10 +39,9 @@ export default function Welcome() {
     <div className="page-narrow">
       <h1>Check your scholarship packet before you submit.</h1>
       <p className="lead">
-        FormGuard checks your documents and answers against the published rules
-        for fresh applicants to the PM-USP Central Sector Scheme of Scholarship
-        (CSSS). Each warning shows the rule behind it and where to find the
-        problem on your document.
+        {api.mode === "mock"
+          ? "You’re in the fictional demo. Upload sample documents to try document review and see simulated results."
+          : "Prepare your PM-USP CSSS application. Upload documents, review the values FormGuard reads, and correct anything that needs attention. Scholarship verification is not yet available."}
       </p>
 
       {endedNotice && (
@@ -54,18 +53,12 @@ export default function Welcome() {
       <div className="card-grid">
         <section className="card">
           <h2>
-            <span aria-hidden="true">✓ </span>What FormGuard checks
+            <span aria-hidden="true">✓ </span>What you can do
           </h2>
           <ul>
-            <li>Your required documents are present and readable.</li>
-            <li>
-              Your eligibility answers are checked against the rulebook, such as
-              course type, gap year, family income and other scholarships.
-            </li>
-            <li>
-              Your name, father&apos;s name, date of birth and roll number match
-              between your answers and your documents.
-            </li>
+            <li>Save questionnaire answers and upload your documents.</li>
+            <li>Review extracted values against highlighted document previews.</li>
+            <li>Leave uncertain or missing information unresolved.</li>
           </ul>
         </section>
 
@@ -84,8 +77,7 @@ export default function Welcome() {
             <li>Whether your bank account is Aadhaar-seeded.</li>
           </ul>
           <p className="hint">
-            FormGuard marks these as &ldquo;Check yourself&rdquo;. It never
-            guesses them.
+            Check these separately before submitting your application.
           </p>
         </section>
       </div>
@@ -93,12 +85,10 @@ export default function Welcome() {
       <section className="card privacy">
         <h2>Your privacy</h2>
         <p>
-          Your documents are read on the FormGuard server and are not sent to
-          any AI service. You can delete the session at any time with the
-          Delete session button at the top. A session also expires after 15
-          minutes with no activity. When a session ends, your answers, files
-          and results are removed and nothing is kept. The demo uses fictional
-          SPECIMEN documents only.
+          In real mode, documents are read on the FormGuard server without an
+          external AI service. Use Delete session to request removal. The browser
+          also requests deletion after 15 minutes of inactivity. Server sessions
+          expire after 24 hours by default. Use fictional SPECIMEN documents in the demo.
         </p>
         <p className="hint">
           FormGuard is not an official verification. The institute and state
@@ -113,22 +103,22 @@ export default function Welcome() {
       )}
 
       <div className="actions">
-        <button
-          type="button"
-          className="btn-full"
-          onClick={() => begin("start")}
-          disabled={busy !== null}
-        >
-          {busy === "start" ? "Starting…" : "Start a new check"}
-        </button>
-        <button
-          type="button"
-          className="btn-secondary btn-full"
-          onClick={() => begin("demo")}
-          disabled={busy !== null}
-        >
-          {busy === "demo" ? "Loading demo…" : "Try demo"}
-        </button>
+        {state.sessionId ? (
+          <button type="button" className="btn-full" onClick={() => navigate("/questions")} disabled={busy !== null}>
+            Resume session
+          </button>
+        ) : (
+          <>
+            <button type="button" className="btn-full" onClick={() => begin("start")} disabled={busy !== null}>
+              {busy === "start" ? "Starting…" : "Start a new session"}
+            </button>
+            {api.mode === "mock" && (
+              <button type="button" className="btn-secondary btn-full" onClick={() => begin("demo")} disabled={busy !== null}>
+                {busy === "demo" ? "Loading demo…" : "Try demo"}
+              </button>
+            )}
+          </>
+        )}
       </div>
     </div>
   );

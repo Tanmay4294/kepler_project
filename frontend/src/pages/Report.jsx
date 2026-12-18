@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/api.js";
 import { goExpired, isSessionGone } from "../lib/session.js";
+import { adaptFindings } from "../lib/review.js";
 import { useSession } from "../state/sessionContext.js";
 
 const ORDER = ["FIX", "CHECK", "PASS", "NA"];
@@ -41,11 +42,10 @@ export default function Report() {
     setRerunError(null);
     try {
       const res = await api.check(state.sessionId);
-      const list = Array.isArray(res) ? res : (res?.findings ?? []);
-      dispatch({ type: "FINDINGS", findings: list });
+      dispatch({ type: "FINDINGS", sessionId: state.sessionId, findings: adaptFindings(res) });
     } catch (err) {
       if (isSessionGone(err)) {
-        goExpired(dispatch, navigate);
+        goExpired(dispatch, state.sessionId);
         return;
       }
       setRerunError(
@@ -56,6 +56,18 @@ export default function Report() {
     } finally {
       setRerunning(false);
     }
+  }
+
+  if (!api.verificationAvailable) {
+    return (
+      <div className="page-narrow">
+        <h1>Scholarship verification</h1>
+        <div className="notice warn" role="status">
+          <p>Scholarship verification is not yet available. You can still review your answers and documents.</p>
+          <button type="button" onClick={() => navigate("/confirm")}>Back to document review</button>
+        </div>
+      </div>
+    );
   }
 
   if (!state.checked) {
@@ -80,8 +92,7 @@ export default function Report() {
       <p className="step-label">Step 5 of 6: Report</p>
       <h1>Your check results</h1>
       <p className="lead">
-        Results for PM-USP Central Sector Scheme of Scholarship (CSSS), fresh
-        applicants.
+        Simulated results from the fictional FormGuard demo.
       </p>
 
       {state.stale && (
@@ -128,14 +139,14 @@ export default function Report() {
                 <span className="group-count">{items.length}</span>
               </summary>
               <ul className="finding-list">
-                {items.map((f, index) => (
-                  <li key={`${f.rule_id}-${index}`}>
+                {items.map((f) => (
+                  <li key={f.id}>
                     <button
                       type="button"
                       className="finding"
                       onClick={() =>
                         navigate(
-                          `/evidence/${encodeURIComponent(f.rule_id)}`,
+                          `/evidence/${encodeURIComponent(f.id)}`,
                         )
                       }
                     >

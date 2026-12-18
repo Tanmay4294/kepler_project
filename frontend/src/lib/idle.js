@@ -22,12 +22,3 @@ export function useIdleExpiry(minutes, onExpire, active = true) {
     };
   }, [minutes, active]);
 }
-
-// Used by the "Delete session" button and by the idle timer
-export async function endSession(sessionId, dispatch, api) {
-  try {
-    if (sessionId) await api.deleteSession(sessionId);
-  } finally {
-    dispatch({ type: "RESET" });
-  }
-}

@@ -1,7 +1,8 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import { api, ApiError } from "./api/api.js";
+import { api } from "./api/api.js";
 import { useIdleExpiry } from "./lib/idle.js";
+import { goExpired, isSessionGone } from "./lib/session.js";
 import Confirm from "./pages/Confirm.jsx";
 import Evidence from "./pages/Evidence.jsx";
 import Questions from "./pages/Questions.jsx";
@@ -16,40 +17,77 @@ export default function App() {
   const { state, dispatch } = useSession();
   const navigate = useNavigate();
   const sessionId = state.sessionId;
+  const expiresAt = state.expiresAt;
+  const endingRef = useRef(false);
+  const [ending, setEnding] = useState(false);
+  const [error, setError] = useState(null);
 
-  const endAndNotify = useCallback(
-    async (notice, fallbackNotice) => {
-      let finalNotice = notice;
-      try {
-        if (sessionId) await api.deleteSession(sessionId);
-      } catch (err) {
-        const gone = err instanceof ApiError && err.status === 404;
-        if (!gone) finalNotice = fallbackNotice;
-      }
-      // Clear the session and go to Welcome. The notice lives in session state
-      // so the page guard redirect cannot drop it.
+  const endSession = useCallback(async (idle = false) => {
+    if (!sessionId || endingRef.current) return;
+    endingRef.current = true;
+    setEnding(true);
+    setError(null);
+    try {
+      await api.deleteSession(sessionId);
+      const notice = idle ? "Session deleted after 15 minutes of inactivity." : "Session deleted.";
+      dispatch({ type: "RESET", sessionId, notice });
       navigate("/", { replace: true });
-      dispatch({ type: "RESET", notice: finalNotice });
-    },
-    [sessionId, dispatch, navigate],
-  );
+    } catch (err) {
+      if (isSessionGone(err)) {
+        goExpired(dispatch, sessionId);
+      } else if (idle) {
+        api.forgetSession(sessionId);
+        dispatch({
+          type: "RESET", sessionId,
+          notice: "This browser cleared the session after inactivity. Server deletion could not be confirmed.",
+        });
+      } else {
+        try {
+          await api.getSession(sessionId);
+        } catch (verifyError) {
+          if (isSessionGone(verifyError)) {
+            api.forgetSession(sessionId);
+            dispatch({
+              type: "RESET", sessionId,
+              notice: "This session is no longer accessible. Server file removal could not be confirmed.",
+            });
+            return;
+          }
+        }
+        setError("Server deletion could not be confirmed. Try Delete session again.");
+      }
+    } finally {
+      endingRef.current = false;
+      setEnding(false);
+    }
+  }, [sessionId, dispatch, navigate]);
 
-  useIdleExpiry(
-    IDLE_MINUTES,
-    () =>
-      endAndNotify(
-        "Your session expired after 15 minutes with no activity. Nothing was kept.",
-        "Your session expired after 15 minutes with no activity. Data was cleared in this browser; the server could not be reached.",
-      ),
-    Boolean(sessionId),
-  );
+  useIdleExpiry(IDLE_MINUTES, () => endSession(true), Boolean(sessionId));
 
-  async function handleDelete() {
-    await endAndNotify(
-      "Session deleted. Nothing was kept.",
-      "Session closed in this browser. The server could not be reached to confirm deletion.",
-    );
-  }
+  useEffect(() => {
+    const deadline = Date.parse(expiresAt);
+    if (!sessionId || !Number.isFinite(deadline)) return;
+    let active = true;
+    let timer;
+    async function verifyExpiry() {
+      if (Date.now() >= deadline && !endingRef.current) {
+        try {
+          await api.getSession(sessionId);
+        } catch (err) {
+          if (active && isSessionGone(err)) {
+            goExpired(dispatch, sessionId);
+            return;
+          }
+        }
+      }
+      if (active) timer = setTimeout(verifyExpiry, Math.max(60_000, Math.min(deadline - Date.now(), 2_147_000_000)));
+    }
+    timer = setTimeout(verifyExpiry, Math.max(0, Math.min(deadline - Date.now(), 2_147_000_000)));
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [sessionId, expiresAt, dispatch]);
 
   return (
     <div className="app">
@@ -64,21 +102,23 @@ export default function App() {
           <button
             type="button"
             className="delete-session"
-            onClick={handleDelete}
+            onClick={() => endSession()}
+            disabled={ending}
           >
-            Delete session
+            {ending ? "Deleting session…" : "Delete session"}
           </button>
         )}
       </header>
 
-      <main className="app-main">
+      {sessionId && error && <p className="error" role="alert">{error}</p>}
+      <main className="app-main" inert={ending}>
         <Routes>
           <Route path="/" element={<Welcome />} />
           <Route path="/questions" element={<Questions />} />
           <Route path="/upload" element={<Upload />} />
           <Route path="/confirm" element={<Confirm />} />
           <Route path="/report" element={<Report />} />
-          <Route path="/evidence/:ruleId" element={<Evidence />} />
+          <Route path="/evidence/:findingId" element={<Evidence />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

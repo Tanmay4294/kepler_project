@@ -19,28 +19,19 @@ export default function HighlightViewer({ src, box, label }) {
   return (
     <figure className="page">
       {!failed ? (
-        <img
-          src={src}
-          alt={`Document page${label ? `, showing ${label}` : ""}`}
-          onError={() => setFailedSrc(src)}
-        />
+        <div className="page-image">
+          <img src={src} alt={`Document page${label ? `, showing ${label}` : ""}`}
+            onError={() => setFailedSrc(src)} />
+          {showBox && (
+            <div className="highlight" aria-hidden="true"
+              style={{ left: pct(box.x), top: pct(box.y), width: pct(box.w), height: pct(box.h) }} />
+          )}
+        </div>
       ) : (
         <figcaption role="alert">
           The page image could not be loaded. Upload the file again or try
           another document.
         </figcaption>
-      )}
-      {!failed && showBox && (
-        <div
-          className="highlight"
-          aria-hidden="true"
-          style={{
-            left: pct(box.x),
-            top: pct(box.y),
-            width: pct(box.w),
-            height: pct(box.h),
-          }}
-        />
       )}
       {!failed && !showBox && (
         <figcaption>No exact location available for this value.</figcaption>

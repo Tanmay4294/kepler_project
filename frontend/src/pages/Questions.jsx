@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { api } from "../api/api.js";
+import { api, ApiError } from "../api/api.js";
 import { goExpired, isSessionGone } from "../lib/session.js";
 import { useSession } from "../state/sessionContext.js";
 
@@ -201,15 +201,15 @@ export default function Questions() {
     try {
       const clean = cleanAnswers(answers);
       await api.saveAnswers(state.sessionId, clean);
-      dispatch({ type: "ANSWERS", answers: clean });
+      dispatch({ type: "ANSWERS", sessionId: state.sessionId, answers: clean });
       navigate("/upload");
     } catch (err) {
       if (isSessionGone(err)) {
-        goExpired(dispatch, navigate);
+        goExpired(dispatch, state.sessionId);
         return;
       }
       setSaveError(
-        "Could not save your answers. Check your connection and try again.",
+        err instanceof ApiError ? err.message : "Could not save your answers. Try again.",
       );
     } finally {
       setSaving(false);
@@ -235,7 +235,7 @@ export default function Questions() {
       <h1>{current.title}</h1>
       <p className="lead">{current.intro}</p>
 
-      <form className="form" onSubmit={handleSubmit} noValidate>
+      <form className="form" onSubmit={handleSubmit} noValidate inert={saving}>
         {current.questions.map((q) => {
           const error = errors[q.key];
           const describedBy = `help-${q.key}${error ? ` err-${q.key}` : ""}`;

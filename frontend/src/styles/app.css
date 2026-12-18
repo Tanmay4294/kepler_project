@@ -405,6 +405,11 @@ code {
   background: #fffdf7;
 }
 
+.confirm-form fieldset,
+.viewer-panel select {
+  min-width: 0;
+}
+
 .confirm-form {
   display: flex;
   flex-direction: column;

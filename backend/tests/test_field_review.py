@@ -225,8 +225,12 @@ def test_field_routes_and_cross_session_access(client: TestClient) -> None:
     assert client.put(f"{other_url}/fields/{field_id}", headers=other_auth, json={"action": "confirm"}).status_code == 404
 
     schema = client.get("/openapi.json").raise_for_status().json()["paths"]
-    assert len([(path, method) for path, methods in schema.items() for method in methods]) == 12
+    assert len([(path, method) for path, methods in schema.items() for method in methods]) == 14
     assert set(schema["/sessions/{session_id}/answers"]) == {"get", "put"}
+    document_path = "/sessions/{session_id}/documents/{document_id}"
+    assert set(schema[document_path]) == {"delete"}
+    preview = schema[document_path + "/pages/{page_number}.png"]["get"]
+    assert set(preview["responses"]["200"]["content"]) == {"image/png"}
     assert client.options(
         f"{url}/answers", headers={
             "Origin": "http://localhost:5173", "Access-Control-Request-Method": "PUT",

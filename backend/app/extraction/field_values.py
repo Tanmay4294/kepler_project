@@ -13,6 +13,9 @@ INCOME = re.compile(
     re.IGNORECASE,
 )
 MONTHLY = re.compile(r"\bmonthly\b|\bper\s+month\b|/\s*(?:month|mo)\b|\bp\.?\s*m\.?$", re.IGNORECASE)
+MISREAD_INCOME_GROUP = re.compile(
+    r"(?<![0-9,.])(?P<prefix>[0-9]{1,3}(?:,[0-9]{2,3})+)\.(?=[0-9]{3}(?![0-9.,]))"
+)
 
 
 def decimal_string(value: Decimal) -> str:
@@ -66,3 +69,18 @@ def normalize_value(key: FieldKey, original: str) -> str | None:
         multiplier = 10_000_000 if scale.startswith("crore") else 100_000 if scale else 1
         return decimal_string(Decimal(digits) * multiplier)
     return value
+
+
+def suggest_income_repair(original: str) -> str | None:
+    """Suggest a missing grouping comma only when existing commas support it."""
+    value = " ".join(original.split())
+    group = MISREAD_INCOME_GROUP.search(value)
+    # A valid prefix could already be followed by a decimal point.
+    if group is None or re.fullmatch(NUMBER, group["prefix"]):
+        return None
+    dot = group.end() - 1
+    repaired = value[:dot] + "," + value[dot + 1:]
+    match = INCOME.fullmatch(repaired)
+    if match is None or match["scale"] or "." in match["number"]:
+        return None
+    return normalize_value(FieldKey.ANNUAL_FAMILY_INCOME, repaired)

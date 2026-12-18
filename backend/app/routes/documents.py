@@ -1,7 +1,7 @@
 from collections.abc import AsyncGenerator
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from python_multipart.exceptions import FormParserError
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
@@ -99,3 +99,23 @@ async def upload_document(
 def list_documents(request: Request, session_id: UUID, token: Token) -> list[Document]:
     service: DocumentService = request.app.state.documents
     return service.list(session_id, token)
+
+
+@router.delete(
+    "/{document_id}", status_code=204, responses={404: {"model": APIError, "description": "Document not found"}},
+)
+def delete_document(request: Request, session_id: UUID, document_id: UUID, token: Token) -> Response:
+    service: DocumentService = request.app.state.documents
+    service.delete(session_id, token, document_id)
+    return Response(status_code=204)
+
+
+@router.get(
+    "/{document_id}/pages/{page_number}.png",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}}, 404: {"model": APIError, "description": "Page not found"}},
+)
+def page_image(request: Request, session_id: UUID, document_id: UUID, page_number: int, token: Token) -> Response:
+    service: DocumentService = request.app.state.documents
+    png = service.page_image(session_id, token, document_id, page_number)
+    return Response(png, media_type="image/png")

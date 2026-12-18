@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from ..field_models import DocumentField, FieldCandidate, FieldEvidence, FieldKey, FieldStatus
 from ..models import Document, DocumentCategory, ExtractionMethod, TextBlock
-from .field_values import MONTHLY, normalize_value
+from .field_values import MONTHLY, normalize_value, suggest_income_repair
 
 
 MARKSHEET = {
@@ -31,6 +31,12 @@ INCOME_CERTIFICATE = {
 }
 
 
+# A label ends with a colon or equals sign. OCR often reads the colon as a quote mark.
+SEPARATOR = """[:：=’‘“”'"`]"""
+# Words that show a bare leading "Name" starts a longer label such as "Name of Board".
+LABEL_CONTINUATION = re.compile(r"\s*(?:(?:of|and|as|in|on)\b|&)", re.IGNORECASE)
+
+
 @dataclass(frozen=True)
 class Labels:
     keys: tuple[FieldKey, ...]
@@ -51,7 +57,7 @@ def compile_labels(patterns: dict[FieldKey, str], *, marksheet: bool = False) ->
     alternatives = "|".join(f"(?P<{key}>{pattern})" for key, pattern in labels.items())
     return Labels(
         tuple(patterns),
-        re.compile(rf"(?<!\w)(?:{alternatives})\s*[:：=]", re.IGNORECASE),
+        re.compile(rf"(?<!\w)(?:{alternatives})\s*{SEPARATOR}", re.IGNORECASE),
         re.compile(rf"^\s*(?:{alternatives})(?:\s*[-–]\s*|\s+)", re.IGNORECASE),
     )
 
@@ -119,8 +125,11 @@ def labeled_values(line: str, labels: Labels) -> Iterator[tuple[FieldKey, int, i
     # Also accept a leading descriptive label when OCR drops its punctuation.
     prefix_end = matches[0].start() if matches else len(line)
     leading = labels.at_start.match(line, 0, prefix_end)
-    if leading and leading.group().strip().casefold() != "name":
-        matches.insert(0, leading)
+    if leading:
+        # OCR can drop the colon after "Name", so accept it unless a longer label follows.
+        bare_name = leading[leading.lastgroup].casefold() == "name"
+        if not bare_name or not LABEL_CONTINUATION.match(line, leading.end()):
+            matches.insert(0, leading)
     for index, match in enumerate(matches):
         if match.lastgroup is None:
             continue
@@ -146,7 +155,7 @@ def labeled_values(line: str, labels: Labels) -> Iterator[tuple[FieldKey, int, i
 def candidate_status(candidates: list[FieldCandidate]) -> FieldStatus:
     if not candidates:
         return "missing"
-    if any(candidate.normalized_value is None for candidate in candidates):
+    if any(candidate.normalized_value is None or candidate.punctuation_repaired for candidate in candidates):
         return "ambiguous"
     values = {candidate.normalized_value for candidate in candidates}
     return "pending" if len(values) == 1 else "ambiguous"
@@ -160,8 +169,13 @@ def extract_fields(document: Document) -> list[DocumentField]:
     for line in source_lines(document, labels):
         for key, start, end in labeled_values(line.text, labels):
             value = line.text[start:end]
+            normalized = normalize_value(key, value)
+            repair = None
+            if normalized is None and key == FieldKey.ANNUAL_FAMILY_INCOME:
+                repair = suggest_income_repair(value)
             candidates[key].append(FieldCandidate(
-                original_value=value, normalized_value=normalize_value(key, value),
+                original_value=value, normalized_value=normalized if repair is None else repair,
+                punctuation_repaired=repair is not None,
                 evidence=line.evidence(document, start, end),
             ))
     return [

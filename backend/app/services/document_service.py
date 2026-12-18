@@ -11,6 +11,7 @@ from ..extraction.fields import LABELS, extract_fields
 from ..extraction.image_reader import ImageSizeLimit, InvalidImage, read_image
 from ..extraction.ocr import discover_tesseract
 from ..extraction.pdf_reader import InvalidPDF, PDFPageLimit, read_pdf
+from ..extraction.preview import PreviewUnavailable, render_preview
 from ..models import Document, DocumentCategory, DocumentType, ExtractionStatus, PageExtraction
 from .field_service import insert_fields
 from .session_service import SessionService, document_path
@@ -134,6 +135,40 @@ class DocumentService:
                 (str(session_id),),
             ).fetchall()
         return [read_document(row) for row in rows]
+
+    def delete(self, session_id: UUID, token: str, document_id: UUID) -> None:
+        """Remove one document, its fields and its stored file so a student can replace it."""
+        with self.sessions.database.transaction(write=True) as connection:
+            self.sessions.authorize(connection, session_id, token)
+            row = connection.execute(
+                "DELETE FROM documents WHERE id = ? AND session_id = ? RETURNING file_type",
+                (str(document_id), str(session_id)),
+            ).fetchone()
+            if row is None:
+                raise HTTPException(404, "Document not found")
+        # The record is already gone. If the file cannot be removed now, the cleanup loop retries.
+        try:
+            document_path(self.sessions.storage_dir, document_id, DocumentType(row["file_type"])).unlink(
+                missing_ok=True
+            )
+        except OSError:
+            pass
+
+    def page_image(self, session_id: UUID, token: str, document_id: UUID, page_number: int) -> bytes:
+        with self.sessions.database.transaction() as connection:
+            self.sessions.authorize(connection, session_id, token)
+            row = connection.execute(
+                "SELECT file_type, page_count FROM documents WHERE id = ? AND session_id = ?",
+                (str(document_id), str(session_id)),
+            ).fetchone()
+        if row is None or not 1 <= page_number <= row["page_count"]:
+            raise HTTPException(404, "Page not found")
+        file_type = DocumentType(row["file_type"])
+        try:
+            content = document_path(self.sessions.storage_dir, document_id, file_type).read_bytes()
+            return render_preview(content, file_type, page_number)
+        except (FileNotFoundError, PreviewUnavailable):
+            raise HTTPException(404, "Page not found") from None
 
     def backfill_fields(self) -> None:
         # Reuse persisted evidence from earlier versions without reopening applicant files.

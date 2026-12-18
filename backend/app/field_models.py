@@ -39,6 +39,7 @@ class FieldEvidence(BaseModel):
 class FieldCandidate(BaseModel):
     original_value: str
     normalized_value: str | None
+    punctuation_repaired: bool = False
     evidence: FieldEvidence
 
 

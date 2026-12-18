@@ -1,6 +1,6 @@
 # FormGuard API contract
 
-Version 0.1.0 runs locally at `http://127.0.0.1:8000`. The default browser origin is `http://localhost:5173`. Set `FORMGUARD_CORS_ORIGINS` to a JSON array of allowed origins when developing from another address.
+Version 0.1.0 runs locally at `http://127.0.0.1:8000`. The default browser origins are `http://localhost:5173` and `http://127.0.0.1:5173`. Set `FORMGUARD_CORS_ORIGINS` to a JSON array of allowed origins when developing from another address.
 
 Start the API from the repository root in PowerShell.
 
@@ -27,7 +27,7 @@ Use the selected executable with `--version` and `--list-langs` to verify the in
 
 `POST /sessions` returns a session ID and an access token. Keep the token on the client and send it in the header `Authorization: Bearer <access_token>` for every path containing a session ID. The token is only included in the create response, and the server stores its hash. A token from one session cannot access another. Session-specific responses and the create response include `Cache-Control: no-store`.
 
-New sessions have processing status `open`, which means they are available for review. Sessions expire 24 hours after creation by default. Access stops at expiry. The server removes expired sessions and their files on startup and every 60 seconds by default while running.
+New sessions have processing status `open`, which means they are available for review. Sessions expire 24 hours after creation by default. Configure the lifetime in seconds with `FORMGUARD_SESSION_TTL_SECONDS`. Access stops at expiry. The server removes expired sessions and their files on startup and every 60 seconds by default while running.
 
 ## Implemented endpoints
 
@@ -152,6 +152,16 @@ After upload, marksheet and income certificate fields are available through the 
 
 Send the Bearer header with no request body. A `200 OK` response contains an array of document objects with the same shape as the upload response, ordered by upload time. For a session with no uploaded documents, the response is `[]`.
 
+### GET /sessions/{session_id}/documents/{document_id}/pages/{page_number}.png
+
+Send the session Bearer header with no request body. The response is a PNG with `Content-Type: image/png` and `Cache-Control: no-store`. Fetch it with the Authorization header before displaying it in the browser. The longest side is at most 1,800 pixels. PDF previews use the unrotated crop box and photo previews apply EXIF orientation. Source image metadata is omitted from the PNG.
+
+Overlay evidence using the page's `page_width` and `page_height`. Scale each x coordinate by the displayed preview width divided by the page width, and each y coordinate by the displayed height divided by the page height. Page numbers start at 1, and images have one page. A cross-session document, out-of-range page, missing file, or unreadable page returns `404`. A noninteger page number returns `422`.
+
+### DELETE /sessions/{session_id}/documents/{document_id}
+
+Send the session Bearer header with no request body. The response is `204 No Content`. Deletion removes the document record, its field candidates and reviews, and releases the document and page quota for a replacement upload. Questionnaire answers belong to the session and are preserved. If the stored file cannot be removed immediately, it becomes inaccessible through the API and storage cleanup retries deletion. A cross-session or already deleted document returns `404`.
+
 ### DELETE /sessions/{session_id}
 
 Send the Bearer header with no request body. A successful deletion removes the session, document records, stored files, field candidates, applicant reviews, and questionnaire answers. Expiry cleanup removes the same data. The response is `204 No Content` with an empty body. Access to the deleted session subsequently returns `404`.
@@ -177,6 +187,7 @@ Both endpoints return records like this one inside the array.
     {
       "original_value": "₹1,20,000",
       "normalized_value": "120000",
+      "punctuation_repaired": false,
       "evidence": {
         "document_id": "c6866665-f5d1-4b9b-ac26-a931a2a4dfcb",
         "page_number": 1,
@@ -244,16 +255,18 @@ Send the session Bearer header and an `answers` JSON object. The `200 OK` respon
 | --- | --- |
 | `missing` | No usable labeled candidate matched. The applicant may enter a value manually. |
 | `pending` | Candidates normalize to one value and still require applicant review. |
-| `ambiguous` | Candidates disagree or at least one cannot be normalized. Show the candidates and their evidence. |
+| `ambiguous` | Candidates disagree, at least one cannot be normalized, or an income candidate has a suggested punctuation repair. Show the candidates and their evidence. |
 | `confirmed` | The applicant selected an extracted value. |
 | `corrected` | The applicant entered a replacement for an extracted field. |
 | `manual` | The applicant supplied a missing value. |
 
-All normalized field values are strings or `null`. Dates normalize to ISO date strings. Dates with ambiguous numeric day and month remain unnormalized. Marks and income use decimal strings, and roll and certificate identifiers preserve leading zeros. Annual family income requires an explicitly annual label or period. Monthly amounts are never converted to annual income.
+All normalized field values are strings or `null`. Dates normalize to ISO date strings. A numeric date such as `03/04/2008` remains unnormalized because both day and month are plausible. To resolve it, use `correct` with an explicit ISO date such as `2008-04-03` if that is the date shown. Marks and income use decimal strings, and roll and certificate identifiers preserve leading zeros. Annual family income requires an explicitly annual label or period. Monthly amounts are never converted to annual income.
+
+Extracted income retains its original text and evidence. When existing commas support a grouping repair, the extractor can suggest a value such as `365000` for `Rs 3,65.000`, flagged with `punctuation_repaired: true`. The applicant must explicitly confirm the candidate index or enter a correction. A value such as `Rs 120.000` or `Rs 1,234.567` stays unnormalized. Entered values use strict number parsing.
 
 For OCR candidates, evidence references the original word blocks and encloses only the words that contain the value. The evidence confidence is the lowest available Tesseract word score among those words. Native PDF candidates use the original containing block box and have `ocr_confidence: null`. In candidate evidence, `block_indices` are zero-based indices into the document's full `blocks` array. This differs from the page-local `ocr_lines.word_indices`. Bounding boxes and page numbers follow the existing document coordinate conventions.
 
-On startup, existing marksheets and income certificates are backfilled from stored text and OCR lines where available. Older OCR uploads that lack stored lines may show missing fields and can be filled manually. Backfill leaves existing reviews intact. The label-based extractor does not infer values from unlabeled table cells.
+On startup, marksheets and income certificates without field records are backfilled from stored text and OCR lines where available. Existing field records and reviews are preserved. Older OCR uploads that lack stored lines may show missing fields that applicants can fill manually. The extractor recognizes labeled values, including some cases where OCR drops leading label punctuation or reads a colon as a quote. Unlabeled table cells require manual entry.
 
 ## Document categories and extraction
 
@@ -283,7 +296,7 @@ Each newly processed OCR page includes `ocr_lines` for line-based field extracti
 
 Page numbers start at 1. Every `bbox` is `[x0, y0, x1, y1]` with the origin at the top left, x increasing right and y increasing down.
 
-- For PDFs, dimensions and boxes are in the unrotated crop box, measured in PDF points (72 points per inch). Apply the PDF page rotation when overlaying boxes on a rotated preview. [PyMuPDF coordinate mapping](https://pymupdf.readthedocs.io/en/latest/grounding.html)
+- For PDFs, dimensions and boxes are in the unrotated crop box, measured in PDF points (72 points per inch). The PNG preview uses those same axes. Apply the PDF page rotation if you render a rotated page yourself. [PyMuPDF coordinate mapping](https://pymupdf.readthedocs.io/en/latest/grounding.html)
 - For JPEG and PNG, dimensions and boxes are in pixels of the full original image after applying EXIF orientation. Display the image with EXIF orientation applied and scale the boxes to the displayed dimensions. OCR-specific orientation correction and resizing are reversed before reporting coordinates.
 
 OCR targets 300 DPI on scanned PDFs and caps its input at 3,500 pixels per side and 10 million total pixels. It uses one worker per API process, with bounded waiting for a busy worker, up to 15 seconds of orientation and recognition per page and a 90-second OCR budget per document. A page with usable native text uses that text alone. An image embedded alongside usable native text on the same PDF page is outside this extraction policy.
@@ -301,7 +314,7 @@ Endpoint errors contain a string `detail` field, for example `{"detail":"Session
 | `413 Content Too Large` | The file, multipart body, image dimension, or cumulative page limit was exceeded. |
 | `415 Unsupported Media Type` | Wrong request encoding, unsupported extension, mismatched or invalid content, encrypted PDF, or animated image. |
 | `422 Unprocessable Content` | Invalid path UUID, missing file field, missing or unsupported category, invalid review action or value, or invalid questionnaire payload. |
-| `503 Service Unavailable` | Local storage is temporarily unavailable. If file deletion fails after access is revoked, cleanup retries automatically. |
+| `503 Service Unavailable` | Local storage is temporarily unavailable. Session deletion can return this status after access is revoked and files are queued for cleanup. |
 
 ## Planned endpoints
 

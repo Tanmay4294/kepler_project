@@ -26,7 +26,7 @@ class Settings(BaseSettings):
 
     database_path: Path = Path(".formguard/formguard.sqlite3")
     storage_dir: Path = Path(".formguard/uploads")
-    cors_origins: list[str] = ["http://localhost:5173"]
+    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     session_ttl_seconds: PositiveInt = 86400
     cleanup_interval_seconds: PositiveInt = 60
     tesseract_cmd: str | None = Field(default=None, validation_alias="TESSERACT_CMD")

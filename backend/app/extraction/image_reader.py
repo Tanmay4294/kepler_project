@@ -16,7 +16,7 @@ class ImageSizeLimit(ValueError):
     pass
 
 
-def read_image(content: bytes, file_type: DocumentType, executable: str | None) -> PageResult:
+def decode_oriented_image(content: bytes, file_type: DocumentType) -> Image.Image:
     expected_format = "JPEG" if file_type == DocumentType.JPEG else "PNG"
     try:
         with Image.open(BytesIO(content), formats=[expected_format]) as source:
@@ -39,7 +39,11 @@ def read_image(content: bytes, file_type: DocumentType, executable: str | None) 
         raise ImageSizeLimit from None
     except (OSError, SyntaxError, ValueError):
         raise InvalidImage("File must contain a valid image matching its extension") from None
+    return display
 
+
+def read_image(content: bytes, file_type: DocumentType, executable: str | None) -> PageResult:
+    display = decode_oriented_image(content, file_type)
     page = PageExtraction(
         page_number=1, page_width=display.width, page_height=display.height,
         extraction_status=ExtractionStatus.PROCESSING_FAILED,

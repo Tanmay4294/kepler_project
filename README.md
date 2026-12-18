@@ -98,6 +98,8 @@ To try Upload, use `samples/packets/pack_01_clean/marksheet.pdf` and `income.pdf
 
 ## API contract used by the frontend
 
+[Phase B contract review](https://github.com/Tanmay4294/kepler_project/issues/1) tracks the backend owner's written answers and corrections for all eleven items.
+
 - `POST /sessions` creates a session.
 - `PUT /sessions/{id}/answers` saves answers (`course`, `gap_year`, `income`, `other_scholarship`, `category`, `has_disability`, `board_list`, `name_aadhaar`, `father_aadhaar`, `dob_aadhaar`, `roll_typed`).
 - `POST /sessions/{id}/documents` uploads a file with form fields `slot` and `file` (PDF, JPG or PNG, up to 5 MB).

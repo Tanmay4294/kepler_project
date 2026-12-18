@@ -1,0 +1,16 @@
+{
+  "id": "pack_05_category_certificate",
+  "split": "development",
+  "case": "clean_category",
+  "answers": {
+    "name": "SNEHA SPECIMEN REDDY",
+    "father": "NARESH SPECIMEN REDDY",
+    "roll": "SP-000527",
+    "category": "obc"
+  },
+  "expected_findings": {
+    "R7": "PASS",
+    "R8": "PASS"
+  },
+  "expected_fields": {}
+}

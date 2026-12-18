@@ -1,0 +1,15 @@
+{
+  "id": "pack_11_clean",
+  "split": "held_out",
+  "case": "clean",
+  "answers": {
+    "name": "TANVI SPECIMEN SHAH",
+    "father": "NILESH SPECIMEN SHAH",
+    "roll": "SP-001185"
+  },
+  "expected_findings": {
+    "R7": "PASS",
+    "R8": "PASS"
+  },
+  "expected_fields": {}
+}

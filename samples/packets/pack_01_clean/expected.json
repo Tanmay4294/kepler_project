@@ -1,0 +1,15 @@
+{
+  "id": "pack_01_clean",
+  "split": "development",
+  "case": "clean",
+  "answers": {
+    "name": "ASHA SPECIMEN KUMARI",
+    "father": "RAMESH SPECIMEN KUMAR",
+    "roll": "SP-000123"
+  },
+  "expected_findings": {
+    "R7": "PASS",
+    "R8": "PASS"
+  },
+  "expected_fields": {}
+}

@@ -1,0 +1,14 @@
+{
+  "id": "pack_04_blurry_income",
+  "split": "development",
+  "case": "unreadable_income",
+  "answers": {
+    "name": "ARJUN SPECIMEN DESHMUKH",
+    "father": "PRAKASH SPECIMEN DESHMUKH",
+    "roll": "SP-000416"
+  },
+  "expected_findings": {
+    "R4": "CHECK"
+  },
+  "expected_fields": {}
+}

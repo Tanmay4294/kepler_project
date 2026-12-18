@@ -1,0 +1,15 @@
+{
+  "id": "pack_22_missing_category",
+  "split": "held_out",
+  "case": "missing_category",
+  "answers": {
+    "name": "KARAN SPECIMEN SOLANKI",
+    "father": "VIKRAM SPECIMEN SOLANKI",
+    "roll": "SP-002296",
+    "category": "st"
+  },
+  "expected_findings": {
+    "R7": "FIX"
+  },
+  "expected_fields": {}
+}

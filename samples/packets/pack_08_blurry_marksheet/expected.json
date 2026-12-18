@@ -1,0 +1,14 @@
+{
+  "id": "pack_08_blurry_marksheet",
+  "split": "development",
+  "case": "unreadable_marksheet",
+  "answers": {
+    "name": "ISHAN SPECIMEN BOSE",
+    "father": "SUBIR SPECIMEN BOSE",
+    "roll": "SP-000852"
+  },
+  "expected_findings": {
+    "R8": "CHECK"
+  },
+  "expected_fields": {}
+}

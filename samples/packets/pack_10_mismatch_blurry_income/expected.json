@@ -1,0 +1,15 @@
+{
+  "id": "pack_10_mismatch_blurry_income",
+  "split": "development",
+  "case": "multiple",
+  "answers": {
+    "name": "ADITYA SPECIMEN KULKARNI",
+    "father": "VIJAY SPECIMEN KULKARNI",
+    "roll": "SP-001074"
+  },
+  "expected_findings": {
+    "R4": "CHECK",
+    "R8": "FIX"
+  },
+  "expected_fields": {}
+}

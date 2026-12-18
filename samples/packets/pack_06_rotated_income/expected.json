@@ -1,0 +1,15 @@
+{
+  "id": "pack_06_rotated_income",
+  "split": "development",
+  "case": "clean_rotated",
+  "answers": {
+    "name": "ROHAN SPECIMEN VERMA",
+    "father": "DINESH SPECIMEN VERMA",
+    "roll": "SP-000638"
+  },
+  "expected_findings": {
+    "R7": "PASS",
+    "R8": "PASS"
+  },
+  "expected_fields": {}
+}

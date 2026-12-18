@@ -1,0 +1,16 @@
+{
+  "id": "pack_29_missing_category_blurry_income",
+  "split": "held_out",
+  "case": "multiple",
+  "answers": {
+    "name": "MIRA SPECIMEN BHATTACHARYA",
+    "father": "SOUMYA SPECIMEN BHATTACHARYA",
+    "roll": "SP-002963",
+    "category": "obc"
+  },
+  "expected_findings": {
+    "R4": "CHECK",
+    "R7": "FIX"
+  },
+  "expected_fields": {}
+}

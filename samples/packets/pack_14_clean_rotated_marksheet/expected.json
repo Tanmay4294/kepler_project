@@ -1,0 +1,15 @@
+{
+  "id": "pack_14_clean_rotated_marksheet",
+  "split": "held_out",
+  "case": "clean_rotated",
+  "answers": {
+    "name": "HARSH SPECIMEN AGARWAL",
+    "father": "MUKESH SPECIMEN AGARWAL",
+    "roll": "SP-001418"
+  },
+  "expected_findings": {
+    "R7": "PASS",
+    "R8": "PASS"
+  },
+  "expected_fields": {}
+}

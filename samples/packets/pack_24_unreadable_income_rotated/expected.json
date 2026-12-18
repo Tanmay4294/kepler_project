@@ -1,0 +1,14 @@
+{
+  "id": "pack_24_unreadable_income_rotated",
+  "split": "held_out",
+  "case": "unreadable_income",
+  "answers": {
+    "name": "OM SPECIMEN DUBEY",
+    "father": "ARUN SPECIMEN DUBEY",
+    "roll": "SP-002418"
+  },
+  "expected_findings": {
+    "R4": "CHECK"
+  },
+  "expected_fields": {}
+}

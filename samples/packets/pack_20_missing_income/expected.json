@@ -1,0 +1,14 @@
+{
+  "id": "pack_20_missing_income",
+  "split": "held_out",
+  "case": "missing_income",
+  "answers": {
+    "name": "YASH SPECIMEN TRIVEDI",
+    "father": "KETAN SPECIMEN TRIVEDI",
+    "roll": "SP-002074"
+  },
+  "expected_findings": {
+    "R7": "FIX"
+  },
+  "expected_fields": {}
+}

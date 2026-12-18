@@ -1,0 +1,14 @@
+{
+  "id": "pack_03_missing_income",
+  "split": "development",
+  "case": "missing_income",
+  "answers": {
+    "name": "MEERA SPECIMEN IYER",
+    "father": "KRISHNAN SPECIMEN IYER",
+    "roll": "SP-000305"
+  },
+  "expected_findings": {
+    "R7": "FIX"
+  },
+  "expected_fields": {}
+}

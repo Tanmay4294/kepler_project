@@ -1,0 +1,15 @@
+{
+  "id": "pack_07_missing_category",
+  "split": "development",
+  "case": "missing_category",
+  "answers": {
+    "name": "KAVYA SPECIMEN MENON",
+    "father": "ANIL SPECIMEN MENON",
+    "roll": "SP-000741",
+    "category": "obc"
+  },
+  "expected_findings": {
+    "R7": "FIX"
+  },
+  "expected_fields": {}
+}

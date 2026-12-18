@@ -1,0 +1,14 @@
+{
+  "id": "pack_23_blurry_income",
+  "split": "held_out",
+  "case": "unreadable_income",
+  "answers": {
+    "name": "SIMRAN SPECIMEN GILL",
+    "father": "GURMEET SPECIMEN GILL",
+    "roll": "SP-002307"
+  },
+  "expected_findings": {
+    "R4": "CHECK"
+  },
+  "expected_fields": {}
+}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/api.js";
 import { goExpired, isSessionGone } from "../lib/session.js";
@@ -169,9 +169,13 @@ export default function Questions() {
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  const heading = useRef(null);
+
+  useEffect(() => {
+    heading.current?.focus();
+  }, [step]);
 
   if (!state.sessionId) return <Navigate to="/" replace />;
-
   const current = STEPS[step];
   const lastStep = step === STEPS.length - 1;
   const percent = Math.round(((step + 1) / STEPS.length) * 100);
@@ -217,132 +221,143 @@ export default function Questions() {
   }
 
   return (
-    <div className="page-narrow">
-      <p className="step-label">
-        Step {step + 1} of {STEPS.length}: {current.title}
-      </p>
-      <div
-        className="progress"
-        role="progressbar"
-        aria-label="Question progress"
-        aria-valuemin={0}
-        aria-valuemax={STEPS.length}
-        aria-valuenow={step + 1}
-      >
-        <div className="progress-bar" style={{ width: `${percent}%` }} />
-      </div>
+    <div className="question-layout">
+      <aside className="question-guide" aria-label="Question sections">
+        <h2>Application questions</h2>
+        <ol>
+          {STEPS.map(({ title }, index) => (
+            <li key={title} aria-current={index === step ? "step" : undefined}
+              className={index < step ? "done" : ""}>
+              <span aria-hidden="true">{index < step ? "✓" : index + 1}</span> {title}
+            </li>
+          ))}
+        </ol>
+      </aside>
+      <section className="question-content">
+        <p className="eyebrow">Section {step + 1} of {STEPS.length}</p>
+        <div
+          className="progress"
+          role="progressbar"
+          aria-label="Question progress"
+          aria-valuemin={0}
+          aria-valuemax={STEPS.length}
+          aria-valuenow={step + 1}
+        >
+          <div className="progress-bar" style={{ width: `${percent}%` }} />
+        </div>
 
-      <h1>{current.title}</h1>
-      <p className="lead">{current.intro}</p>
+        <h1 ref={heading} tabIndex={-1}>{current.title}</h1>
+        <p className="lead">{current.intro}</p>
 
-      <form className="form" onSubmit={handleSubmit} noValidate inert={saving}>
-        {current.questions.map((q) => {
-          const error = errors[q.key];
-          const describedBy = `help-${q.key}${error ? ` err-${q.key}` : ""}`;
-          const errorText = error && (
-            <p className="error" id={`err-${q.key}`} role="alert">
-              Error: {error}
-            </p>
-          );
+        <form className="form" onSubmit={handleSubmit} noValidate inert={saving}>
+          {current.questions.map((q) => {
+            const error = errors[q.key];
+            const describedBy = `help-${q.key}${error ? ` err-${q.key}` : ""}`;
+            const errorText = error && (
+              <p className="error" id={`err-${q.key}`} role="alert">
+                Error: {error}
+              </p>
+            );
 
-          if (q.type === "radio" || q.type === "radioBool") {
+            if (q.type === "radio" || q.type === "radioBool") {
+              return (
+                <fieldset
+                  key={q.key}
+                  className={error ? "field has-error" : "field"}
+                >
+                  <legend>{q.label}</legend>
+                  <p className="help" id={`help-${q.key}`}>
+                    {q.help}
+                  </p>
+                  <div className="options">
+                    {q.options.map((opt) => (
+                      <label className="option" key={String(opt.value)}>
+                        <input
+                          type="radio"
+                          name={q.key}
+                          value={String(opt.value)}
+                          checked={answers[q.key] === opt.value}
+                          onChange={() => setAnswer(q.key, opt.value)}
+                          aria-describedby={describedBy}
+                          aria-invalid={Boolean(error)}
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {errorText}
+                </fieldset>
+              );
+            }
+
             return (
-              <fieldset
+              <div
                 key={q.key}
                 className={error ? "field has-error" : "field"}
               >
-                <legend>{q.label}</legend>
+                <label htmlFor={`q-${q.key}`}>{q.label}</label>
                 <p className="help" id={`help-${q.key}`}>
                   {q.help}
                 </p>
-                <div className="options">
-                  {q.options.map((opt) => (
-                    <label className="option" key={String(opt.value)}>
-                      <input
-                        type="radio"
-                        name={q.key}
-                        value={String(opt.value)}
-                        checked={answers[q.key] === opt.value}
-                        onChange={() => setAnswer(q.key, opt.value)}
-                        aria-describedby={describedBy}
-                        aria-invalid={Boolean(error)}
-                      />
-                      <span>{opt.label}</span>
-                    </label>
-                  ))}
-                </div>
-                {errorText}
-              </fieldset>
-            );
-          }
-
-          return (
-            <div
-              key={q.key}
-              className={error ? "field has-error" : "field"}
-            >
-              <label htmlFor={`q-${q.key}`}>{q.label}</label>
-              <p className="help" id={`help-${q.key}`}>
-                {q.help}
-              </p>
-              {q.type === "select" ? (
-                <select
-                  id={`q-${q.key}`}
-                  value={answers[q.key] ?? ""}
-                  onChange={(e) => setAnswer(q.key, e.target.value)}
-                  aria-describedby={describedBy}
-                  aria-invalid={Boolean(error)}
-                >
-                  <option value="" disabled>
-                    Choose an option
-                  </option>
-                  {q.options.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
+                {q.type === "select" ? (
+                  <select
+                    id={`q-${q.key}`}
+                    value={answers[q.key] ?? ""}
+                    onChange={(e) => setAnswer(q.key, e.target.value)}
+                    aria-describedby={describedBy}
+                    aria-invalid={Boolean(error)}
+                  >
+                    <option value="" disabled>
+                      Choose an option
                     </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  id={`q-${q.key}`}
-                  type="text"
-                  inputMode={q.type === "number" ? "numeric" : undefined}
-                  value={answers[q.key] ?? ""}
-                  placeholder={q.placeholder}
-                  onChange={(e) => setAnswer(q.key, e.target.value)}
-                  aria-describedby={describedBy}
-                  aria-invalid={Boolean(error)}
-                />
-              )}
-              {errorText}
-            </div>
-          );
-        })}
+                    {q.options.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    id={`q-${q.key}`}
+                    type="text"
+                    inputMode={q.type === "number" ? "numeric" : undefined}
+                    value={answers[q.key] ?? ""}
+                    placeholder={q.placeholder}
+                    onChange={(e) => setAnswer(q.key, e.target.value)}
+                    aria-describedby={describedBy}
+                    aria-invalid={Boolean(error)}
+                  />
+                )}
+                {errorText}
+              </div>
+            );
+          })}
 
-        {saveError && (
-          <p className="error" role="alert">
-            Error: {saveError}
-          </p>
-        )}
+          {saveError && (
+            <p className="error" role="alert">
+              Error: {saveError}
+            </p>
+          )}
 
-        <div className="actions row">
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => (step === 0 ? navigate("/") : setStep(step - 1))}
-            disabled={saving}
-          >
-            Back
-          </button>
-          <button type="submit" disabled={saving}>
-            {saving
-              ? "Saving…"
-              : lastStep
-                ? "Save and continue to upload"
-                : "Next"}
-          </button>
-        </div>
-      </form>
+          <div className="actions row">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => (step === 0 ? navigate("/") : setStep(step - 1))}
+              disabled={saving}
+            >
+              Back
+            </button>
+            <button type="submit" disabled={saving}>
+              {saving
+                ? "Saving…"
+                : lastStep
+                  ? "Save and continue to upload"
+                  : "Next"}
+            </button>
+          </div>
+        </form>
+      </section>
     </div>
   );
 }

@@ -44,9 +44,7 @@ export default function Evidence() {
   const hasSource = Boolean(source?.url);
 
   return (
-    <div>
-      <p className="step-label">Step 6 of 6: Evidence</p>
-
+    <div className="evidence-page">
       <div className={shown ? "split" : ""}>
         {shown && (
           <div className="viewer-panel">

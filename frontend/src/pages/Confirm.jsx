@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/api.js";
 import DocumentPreview from "../components/DocumentPreview.jsx";
-import { adaptField, adaptFindings, evidenceBox, FIELD_STATUS, isReviewed, reviewUpdate } from "../lib/review.js";
+import ReviewField from "../components/ReviewField.jsx";
+import Icon from "../components/Icon.jsx";
+import { adaptField, adaptFindings, evidenceBox, isReviewed } from "../lib/review.js";
 import { goExpired, isSessionGone } from "../lib/session.js";
 import { useSession } from "../state/sessionContext.js";
 
@@ -11,6 +13,10 @@ export default function Confirm() {
   const { sessionId, docs, fields, drafts } = state;
   const navigate = useNavigate();
   const request = useRef(false);
+  const preview = useRef(null);
+  const [zoom, setZoom] = useState(1);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const [filter, setFilter] = useState("all");
   const [selection, setSelection] = useState(null);
   const [indices, setIndices] = useState({});
   const [retry, setRetry] = useState(0);
@@ -44,16 +50,35 @@ export default function Confirm() {
     page: initialEvidence?.page_number ?? 1,
     evidence: initialEvidence,
     label: initialField?.label,
+    fieldId: initialField?.id,
   };
   const doc = docs.find((item) => item.id === shown.docId);
   const metadata = doc?.pages.find((page) => page.page_number === shown.page);
   const box = shown.evidence?.document_id === doc?.id ? evidenceBox(shown.evidence, metadata) : null;
-  const unresolved = fields.filter((field) => !isReviewed(field)).length;
+  const confirmed = fields.filter((field) => field.status === "confirmed").length;
+  const missing = fields.filter((field) => field.status === "missing").length;
+  const edited = fields.filter((field) => ["corrected", "manual"].includes(field.status)).length;
+  const unresolved = fields.length - confirmed - missing - edited;
+  const visible = fields.filter((field) => filter === "all" || (
+    filter === "unresolved" ? !isReviewed(field) : isReviewed(field)
+  ));
   const unsaved = Object.keys(drafts).length > 0;
 
-  function showCandidate(field, index) {
+  function showCandidate(field, index, moveToPreview = false) {
     const evidence = field.candidates[index]?.evidence;
-    setSelection({ docId: field.document_id, page: evidence?.page_number ?? 1, evidence, label: field.label });
+    setSelection({ docId: field.document_id, page: evidence?.page_number ?? 1, evidence, label: field.label, fieldId: field.id });
+    setFocusRequest((value) => value + 1);
+    if (moveToPreview && window.matchMedia("(max-width: 760px)").matches) {
+      setZoom((value) => Math.max(2, value));
+      preview.current?.focus({ preventScroll: true });
+      preview.current?.scrollIntoView({ block: "start" });
+    }
+  }
+
+  function returnToField() {
+    const field = document.getElementById(`review-field-${shown.fieldId}`);
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center" });
   }
 
   async function saveField(field, update) {
@@ -64,6 +89,7 @@ export default function Confirm() {
     try {
       const saved = await api.saveField(sessionId, field.id, update);
       dispatch({ type: "REVIEW", sessionId, field: adaptField(saved) });
+      return true;
     } catch (err) {
       if (isSessionGone(err)) goExpired(dispatch, sessionId);
       else setSaveError({ id: field.id, text: err instanceof ApiError ? err.message : "Could not save this field." });
@@ -96,136 +122,117 @@ export default function Confirm() {
   }
 
   return (
-    <div>
-      <p className="step-label">Step 4 of 6 · Review values</p>
-      <h1>Review what FormGuard read from your documents</h1>
-      <p className="lead">Compare each value with its source. You can leave uncertain or missing values unresolved.</p>
+    <div className="review-page">
+      <header className="flow-heading">
+        <div>
+          <h1>Review document values</h1>
+          <p className="lead">Check each value against its source. You can leave uncertain or missing values unresolved.</p>
+        </div>
+        {!loading && !error && fields.length > 0 && (
+          <dl className="review-summary" aria-label="Review summary" aria-live="polite">
+            <div><dt>Confirmed</dt><dd>{confirmed}</dd></div>
+            <div><dt>Unresolved</dt><dd>{unresolved}</dd></div>
+            <div><dt>Missing</dt><dd>{missing}</dd></div>
+            {edited > 0 && <div><dt>Edited</dt><dd>{edited}</dd></div>}
+          </dl>
+        )}
+      </header>
 
-      {loading && <p className="notice" role="status">Loading extracted values…</p>}
+      {loading && <p className="notice" role="status">Loading extracted values?</p>}
       {error && (
         <div className="notice warn">
           <p className="error" role="alert">{error}</p>
           <button type="button" className="btn-secondary" onClick={() => setRetry((number) => number + 1)}>Try again</button>
         </div>
       )}
-      {!loading && !error && fields.length === 0 && (
-        <p className="notice warn">There are no fields to review. You can continue or go back to upload documents.</p>
-      )}
 
-      <div className={docs.length ? "split" : ""}>
+      <div className={`review-workspace${docs.length ? "" : " no-preview"}`}>
         {docs.length > 0 && (
-          <div className="viewer-panel">
-            <div className="field">
-              <label htmlFor="preview-document">Document preview</label>
-              <select id="preview-document" value={doc?.id ?? ""} onChange={(event) =>
-                setSelection({ docId: event.target.value, page: 1 })}>
-                {docs.map((item) => <option key={item.id} value={item.id}>{item.original_filename}</option>)}
-              </select>
-              <label htmlFor="preview-page">Page</label>
-              <select id="preview-page" value={shown.page} onChange={(event) =>
-                setSelection({ ...shown, page: Number(event.target.value) })}>
-                {Array.from({ length: doc?.page_count ?? 0 }, (_, index) => index + 1)
-                  .map((number) => <option key={number} value={number}>{number}</option>)}
-              </select>
+          <section className="review-preview" ref={preview} tabIndex={-1} aria-labelledby="review-preview-title">
+            <div className="pane-heading">
+              <span className="section-icon"><Icon name="file" /></span>
+              <h2 id="review-preview-title">Document preview</h2>
+              {visible.some((field) => field.id === shown.fieldId) &&
+                <button className="btn-text btn-small mobile-return" type="button" onClick={returnToField}>Back to field</button>}
             </div>
-            <DocumentPreview documentId={doc?.id} page={shown.page} box={box} label={box ? shown.label : null} />
-          </div>
+            <div className="preview-toolbar">
+              <label className="toolbar-control" htmlFor="preview-document">Document
+                <select id="preview-document" title={doc?.original_filename} value={doc?.id ?? ""} onChange={(event) =>
+                  setSelection({ docId: event.target.value, page: 1 })}>
+                  {docs.map((item) => <option key={item.id} value={item.id}>{item.original_filename}</option>)}
+                </select>
+              </label>
+              <label className="toolbar-control page-select" htmlFor="preview-page">Page
+                <select id="preview-page" value={shown.page} onChange={(event) =>
+                  setSelection({ ...shown, page: Number(event.target.value) })}>
+                  {Array.from({ length: doc?.page_count ?? 0 }, (_, index) => index + 1)
+                    .map((number) => <option key={number} value={number}>{number}</option>)}
+                </select>
+              </label>
+              <div className="zoom-controls" role="group" aria-label="Preview zoom">
+                <button className="btn-secondary" type="button" aria-label="Zoom out" disabled={zoom <= 1}
+                  onClick={() => setZoom((value) => Math.max(1, value - 0.25))}><Icon name="minus" /></button>
+                <button className="btn-secondary" type="button" aria-label="Fit page" title="Fit page"
+                  onClick={() => { setZoom(1); setFocusRequest((value) => value + 1); }}>
+                  {zoom === 1 ? "Fit" : `${zoom * 100}%`}
+                </button>
+                <button className="btn-secondary" type="button" aria-label="Zoom in" disabled={zoom >= 3}
+                  onClick={() => setZoom((value) => Math.min(3, value + 0.25))}><Icon name="plus" /></button>
+              </div>
+            </div>
+            <DocumentPreview documentId={doc?.id} page={shown.page} box={box} label={box ? shown.label : null}
+              zoom={zoom} focusRequest={focusRequest} />
+          </section>
         )}
 
         {!loading && !error && (
-          <section className="confirm-form" aria-label="Document field review">
-            {fields.length > 0 && (
-              <p className="hint" role="status">{unresolved} of {fields.length} fields unresolved.</p>
-            )}
-            {fields.map((field) => {
-              const index = indices[field.id] ?? field.review?.candidate_index ?? 0;
-              const candidate = field.candidates[index];
-              const evidence = candidate?.evidence;
-              const filedDocument = docs.find((item) => item.id === field.document_id);
-              const value = drafts[field.id] ?? field.review?.value ?? "";
-              const hasDraft = Object.hasOwn(drafts, field.id);
-              const isDate = ["date_of_birth", "issue_date"].includes(field.key);
-              const changeDraft = (value) => dispatch({ type: "DRAFT", sessionId, id: field.id, value });
-
-              return (
-                <fieldset key={field.id} className={field.status === "ambiguous" ? "field review" : "field"}
-                  disabled={Boolean(saving)}>
-                  <legend>{field.label}</legend>
-                  <p className={isReviewed(field) ? "confirmed" : "hint"}>{FIELD_STATUS[field.status]}</p>
-                  {filedDocument && <p className="hint">{filedDocument.original_filename}</p>}
-                  {field.review && <p>Saved value <b>{field.review.normalized_value}</b></p>}
-                  {field.candidates.length > 1 && (
-                    <>
-                      <label htmlFor={`candidate-${field.id}`}>Extracted candidate</label>
-                      <select id={`candidate-${field.id}`} value={index} onChange={(event) => {
-                        const next = Number(event.target.value);
-                        setIndices({ ...indices, [field.id]: next });
-                        showCandidate(field, next);
-                      }}>
-                        {field.candidates.map((item, number) => (
-                          <option key={number} value={number}>Page {item.evidence.page_number} · {item.original_value}</option>
-                        ))}
-                      </select>
-                    </>
-                  )}
-                  {candidate && (
-                    <div>
-                      <p>Extracted value <b>{candidate.original_value}</b></p>
-                      {candidate.normalized_value && candidate.normalized_value !== candidate.original_value && (
-                        <p>{candidate.punctuation_repaired ? "Suggested punctuation repair" : "Normalized value"}{" "}
-                          <b>{candidate.normalized_value}</b></p>
-                      )}
-                      {evidence?.ocr_confidence != null && (
-                        <p className="hint">OCR engine confidence estimate {Math.round(evidence.ocr_confidence)}%</p>
-                      )}
-                      <div className="field-actions">
-                        <button type="button" className="btn-secondary btn-small" onClick={() => showCandidate(field, index)}>
-                          Show on page {evidence?.page_number}
-                        </button>
-                        {candidate.normalized_value != null && (
-                          <button type="button" className="btn-secondary btn-small"
-                            disabled={hasDraft || (field.review?.action === "confirm" && field.review.candidate_index === index)}
-                            onClick={() => saveField(field, reviewUpdate(field, { index, confirm: true }))}>
-                            {candidate.punctuation_repaired ? "Confirm suggested value" : "Confirm extracted value"}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                  <label htmlFor={`value-${field.id}`}>{candidate ? "Enter a correction" : "Enter a missing value"}</label>
-                  <input id={`value-${field.id}`} type="text" maxLength={300} value={value}
-                    placeholder={isDate ? "YYYY-MM-DD" : undefined}
-                    onChange={(event) => changeDraft(event.target.value)} />
-                  {isDate && <p className="help">Use an explicit date in YYYY-MM-DD format if the document date is ambiguous.</p>}
-                  <div className="field-actions">
-                    <button type="button" className="btn-secondary btn-small" disabled={!hasDraft || !value.trim()}
-                      onClick={() => saveField(field, reviewUpdate(field, { index, value }))}>
-                      {candidate ? "Save correction" : "Save manual value"}
-                    </button>
-                    {hasDraft && (
-                      <button type="button" className="btn-secondary btn-small" onClick={() => {
-                        changeDraft(undefined);
-                        if (saveError?.id === field.id) setSaveError(null);
-                      }}>Discard edit</button>
-                    )}
-                  </div>
-                  {saving === field.id && <p className="hint" role="status">Saving field…</p>}
-                  {saveError?.id === field.id && <p className="error" role="alert">{saveError.text}</p>}
-                </fieldset>
-              );
-            })}
+          <section className="review-fields" aria-labelledby="review-fields-title">
+            <div className="pane-heading">
+              <h2 id="review-fields-title">Extracted fields</h2>
+              {fields.length > 0 && (
+                <select aria-label="Filter fields" value={filter} onChange={(event) => setFilter(event.target.value)}>
+                  <option value="all">All fields</option>
+                  <option value="unresolved">Unresolved or missing</option>
+                  <option value="reviewed">Reviewed</option>
+                </select>
+              )}
+            </div>
+            <div className="confirm-form">
+              {visible.length === 0 && <p className="notice">
+                {fields.length ? "No fields match this filter." : "There are no fields to review. Continue or go back to upload documents."}
+              </p>}
+              {visible.map((field) => {
+                const index = indices[field.id] ?? field.review?.candidate_index ?? 0;
+                return (
+                  <ReviewField key={field.id} field={field} document={docs.find((item) => item.id === field.document_id)}
+                    candidateIndex={index} draft={drafts[field.id]} active={shown.fieldId === field.id}
+                    busy={Boolean(saving)} saving={saving === field.id}
+                    error={saveError?.id === field.id ? saveError.text : null}
+                    onSelect={(next) => {
+                      setIndices((values) => ({ ...values, [field.id]: next }));
+                      showCandidate(field, next);
+                    }}
+                    onShow={() => showCandidate(field, index, true)}
+                    onDraft={(value) => dispatch({ type: "DRAFT", sessionId, id: field.id, value })}
+                    onSave={(update) => saveField(field, update)}
+                    onDismissError={() => { if (saveError?.id === field.id) setSaveError(null); }} />
+                );
+              })}
+            </div>
           </section>
         )}
       </div>
 
-      <div className="confirm-actions">
+      <div className="review-footer">
         {unsaved && <p className="hint">Save or discard your edits before continuing.</p>}
         {saveError?.id === "report" && <p className="error" role="alert">{saveError.text}</p>}
-        <button type="button" disabled={loading || Boolean(error) || Boolean(saving) || unsaved} onClick={finish}>
-          {saving === "report" ? "Running demo…" : "Continue to report"}
-        </button>
-        <Link to="/upload" className="btn-secondary btn-link" aria-disabled={Boolean(saving)}
-          onClick={(event) => { if (saving) event.preventDefault(); }}>Back to uploads</Link>
+        <div className="actions row flow-actions">
+          <Link to="/upload" className="btn-secondary btn-link" aria-disabled={Boolean(saving)}
+            onClick={(event) => { if (saving) event.preventDefault(); }}>Back to uploads</Link>
+          <button type="button" disabled={loading || Boolean(error) || Boolean(saving) || unsaved} onClick={finish}>
+            {saving === "report" ? "Running demo?" : "Continue to report"} <Icon name="arrow" />
+          </button>
+        </div>
       </div>
     </div>
   );

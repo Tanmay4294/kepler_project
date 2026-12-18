@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api } from "./api/api.js";
 import { useIdleExpiry } from "./lib/idle.js";
 import { goExpired, isSessionGone } from "./lib/session.js";
@@ -10,17 +10,24 @@ import Report from "./pages/Report.jsx";
 import Upload from "./pages/Upload.jsx";
 import Welcome from "./pages/Welcome.jsx";
 import { useSession } from "./state/sessionContext.js";
+import ApplicationProgress from "./components/ApplicationProgress.jsx";
+import Icon from "./components/Icon.jsx";
 
 const IDLE_MINUTES = 15;
 
 export default function App() {
   const { state, dispatch } = useSession();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const sessionId = state.sessionId;
   const expiresAt = state.expiresAt;
   const endingRef = useRef(false);
   const [ending, setEnding] = useState(false);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   const endSession = useCallback(async (idle = false) => {
     if (!sessionId || endingRef.current) return;
@@ -92,26 +99,24 @@ export default function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <div className="brand-block">
+        <div className="header-inner">
           <Link to="/" className="brand">
-            FormGuard
+            <span className="brand-mark"><Icon name="shield" /></span>FormGuard
           </Link>
-          <span className="tagline">Scholarship packet pre-check</span>
+          <div className="header-actions">
+            {api.mode === "mock" && <span className="mode-label">Fictional demo</span>}
+            {sessionId && (
+              <button type="button" className="delete-session" onClick={() => endSession()} disabled={ending}>
+                <Icon name="trash" />{ending ? "Deleting session…" : "Delete session"}
+              </button>
+            )}
+          </div>
         </div>
-        {sessionId && (
-          <button
-            type="button"
-            className="delete-session"
-            onClick={() => endSession()}
-            disabled={ending}
-          >
-            {ending ? "Deleting session…" : "Delete session"}
-          </button>
-        )}
       </header>
 
       {sessionId && error && <p className="error" role="alert">{error}</p>}
-      <main className="app-main" inert={ending}>
+      <main className={pathname === "/" ? "app-main is-home" : "app-main"} inert={ending}>
+        {sessionId && <ApplicationProgress pathname={pathname} />}
         <Routes>
           <Route path="/" element={<Welcome />} />
           <Route path="/questions" element={<Questions />} />

@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/api.js";
 import { goExpired, isSessionGone } from "../lib/session.js";
-import { adaptFindings } from "../lib/review.js";
+import { adaptFindings, isReviewed } from "../lib/review.js";
 import { useSession } from "../state/sessionContext.js";
+import Icon from "../components/Icon.jsx";
 
 const ORDER = ["FIX", "CHECK", "PASS", "NA"];
 const LABEL = {
@@ -60,12 +61,21 @@ export default function Report() {
 
   if (!api.verificationAvailable) {
     return (
-      <div className="page-narrow">
+      <div className="report-page">
         <h1>Scholarship verification</h1>
-        <div className="notice warn" role="status">
-          <p>Scholarship verification is not yet available. You can still review your answers and documents.</p>
-          <button type="button" onClick={() => navigate("/confirm")}>Back to document review</button>
+        <div className="report-empty">
+          <span className="section-icon"><Icon name="info" /></span>
+          <div>
+            <h2>Scholarship verification is not yet available</h2>
+            <p>Your answers and document reviews remain available in this session.</p>
+            <button type="button" onClick={() => navigate("/confirm")}>Back to document review</button>
+          </div>
         </div>
+        <dl className="packet-summary" aria-label="Your packet">
+          <div><dt>Documents added</dt><dd>{state.docs.length}</dd></div>
+          <div><dt>Fields reviewed</dt><dd>{state.fields.filter(isReviewed).length}</dd></div>
+          <div><dt>Fields unresolved</dt><dd>{state.fields.filter((field) => !isReviewed(field)).length}</dd></div>
+        </dl>
       </div>
     );
   }
@@ -88,8 +98,7 @@ export default function Report() {
   }
 
   return (
-    <div>
-      <p className="step-label">Step 5 of 6: Report</p>
+    <div className="report-page">
       <h1>Your check results</h1>
       <p className="lead">
         Simulated results from the fictional FormGuard demo.
@@ -150,9 +159,10 @@ export default function Report() {
                         )
                       }
                     >
-                      <StatusBadge status={f.status} />
-                      <b>{f.rule_id}</b>
-                      <span>{f.title}</span>
+                      <span className="finding-meta"><StatusBadge status={f.status} /><b>{f.rule_id}</b></span>
+                      <strong>{f.title}</strong>
+                      <span className="hint">{f.message}</span>
+                      <span className="finding-action">View evidence <Icon name="arrow" /></span>
                       {f.blocks_eligibility && (
                         <span className="eligibility-flag">
                           May make you ineligible

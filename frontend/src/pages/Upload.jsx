@@ -4,6 +4,7 @@ import { api, ApiError } from "../api/api.js";
 import { DOCUMENT_CATEGORIES, extractionLabel, missingSlots, requiredDocs, validateFile } from "../lib/docs.js";
 import { goExpired, isSessionGone } from "../lib/session.js";
 import { useSession } from "../state/sessionContext.js";
+import Icon from "../components/Icon.jsx";
 
 export default function Upload() {
   const { state, dispatch } = useSession();
@@ -14,6 +15,7 @@ export default function Upload() {
   const [busy, setBusy] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const [uncertain, setUncertain] = useState(false);
+  const [dragSlot, setDragSlot] = useState(null);
 
   if (!sessionId) return <Navigate to="/" replace />;
 
@@ -48,9 +50,7 @@ export default function Upload() {
     }
   }
 
-  function onPick(slot, oldDoc, event) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
+  function handleFile(slot, oldDoc, file) {
     if (!file || running.current) return;
     const problem = validateFile(file);
     if (problem) {
@@ -72,6 +72,12 @@ export default function Upload() {
     });
   }
 
+  function onPick(slot, oldDoc, event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    handleFile(slot, oldDoc, file);
+  }
+
   function remove(slot, docId) {
     void run(slot, "Removing document…", async () => {
       await api.deleteDocument(sessionId, docId);
@@ -80,19 +86,19 @@ export default function Upload() {
   }
 
   return (
-    <div className="page-narrow">
-      <h1>Upload your documents</h1>
-      <p className="lead">
-        Add a clear PDF, JPEG or PNG, up to 10 MiB per file. You can continue with missing documents.
-      </p>
+    <div className="upload-page">
+      <header className="flow-heading">
+        <div>
+          <h1>Upload your documents</h1>
+          <p className="lead">Add the files you have. You can continue with missing documents.</p>
+        </div>
+        <span className="count-label">{slots.length - missing.length} of {slots.length} added</span>
+      </header>
 
       {location.state?.demo && api.mode === "mock" && (
         <p className="notice">Demo answers are loaded. Use fictional SPECIMEN files for this step.</p>
       )}
 
-      {missing.length > 0 && (
-        <p className="notice warn">Still missing {missing.map((slot) => slot.label).join(", ")}.</p>
-      )}
       {busy && <p className="notice" role="status">{busy}</p>}
       {uncertain && (
         <div className="notice warn" role="alert">
@@ -116,35 +122,61 @@ export default function Upload() {
           return (
             <li key={slot} className="slot">
               <div className="slot-head">
+                <span className="section-icon"><Icon name="file" /></span>
                 <h2>{label}</h2>
-                <span className={oldDoc ? "badge pass" : "badge fix"}>{oldDoc ? "Added" : "Missing"}</span>
+                <span className={oldDoc ? "badge pass" : "badge check"}>{oldDoc ? "Added" : "Missing"}</span>
               </div>
               {uploaded.map((doc) => (
-                <div key={doc.id} className="actions row">
-                  <p className="file-ok">
-                    {doc.original_filename} · {doc.page_count} {doc.page_count === 1 ? "page" : "pages"} · {extractionLabel(doc.extraction_status)}
-                  </p>
+                <div key={doc.id} className="attached-file">
+                  <div>
+                    <p className="file-ok">{doc.original_filename}</p>
+                    <p className="hint">{doc.page_count} {doc.page_count === 1 ? "page" : "pages"} · {extractionLabel(doc.extraction_status)}</p>
+                  </div>
                   <button type="button" className="btn-secondary btn-small"
                     aria-label={`Remove ${doc.original_filename}`} disabled={Boolean(busy) || uncertain}
                     onClick={() => remove(slot, doc.id)}>
-                    Remove
+                    <Icon name="trash" />Remove
                   </button>
                 </div>
               ))}
               {uploaded.length > 1 && <p className="hint">Remove the extra upload before replacing this document.</p>}
 
-              <div className="upload-row">
-                <label className="upload-caption" htmlFor={`file-${slot}`}>
-                  {oldDoc ? `Replace ${label}` : `Upload ${label}`}
-                </label>
-                <input id={`file-${slot}`} className="file-input" type="file"
+              <div className={`drop-zone${dragSlot === slot ? " is-dragging" : ""}`} data-upload-slot={slot}
+                onDragOver={(event) => {
+                  if (!event.dataTransfer.types.includes("Files")) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = disabled ? "none" : "copy";
+                  if (!disabled) setDragSlot(slot);
+                }}
+                onDragLeave={(event) => {
+                  if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+                    setDragSlot(null);
+                  }
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDragSlot(null);
+                  if (disabled) return;
+                  if (event.dataTransfer.files.length > 1) {
+                    setFeedback({ slot, message: "Choose one file for this document." });
+                    return;
+                  }
+                  handleFile(slot, oldDoc, event.dataTransfer.files[0]);
+                }}>
+                <input id={`file-${slot}`} className="sr-only" type="file"
                   accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" disabled={disabled}
                   onChange={(event) => onPick(slot, oldDoc, event)} />
+                <label htmlFor={`file-${slot}`}>
+                  <Icon name="upload" /><strong>{oldDoc ? "Replace file" : "Choose a file"}</strong>
+                  <span aria-hidden="true">or drop it here</span>
+                  <span className="sr-only">{label}</span>
+                </label>
+                <p className="hint">PDF, JPEG or PNG · up to 10 MiB</p>
               </div>
-              <div className="upload-row">
-                <label className="upload-caption" htmlFor={`camera-${slot}`}>Or take a photo of {label}</label>
-                <input id={`camera-${slot}`} className="file-input" type="file" accept="image/jpeg,image/png"
+              <div className="camera-action">
+                <input id={`camera-${slot}`} className="sr-only" type="file" accept="image/jpeg,image/png"
                   capture="environment" disabled={disabled} onChange={(event) => onPick(slot, oldDoc, event)} />
+                <label htmlFor={`camera-${slot}`}><Icon name="camera" /> Take a photo <span className="sr-only">of {label}</span></label>
               </div>
               {feedback?.slot === slot && <p className="error" role="alert">{feedback.message}</p>}
             </li>
@@ -152,15 +184,14 @@ export default function Upload() {
         })}
       </ul>
 
-      <div className="actions">
-        <button type="button" className="btn-full" disabled={Boolean(busy) || uncertain}
-          onClick={() => navigate("/confirm")}>
-          Continue to review values
-        </button>
+      <div className="actions row flow-actions">
         <Link to="/questions" className="btn-secondary btn-link" aria-disabled={Boolean(busy)}
           onClick={(event) => { if (busy) event.preventDefault(); }}>
           Back to questions
         </Link>
+        <button type="button" disabled={Boolean(busy) || uncertain} onClick={() => navigate("/confirm")}>
+          Continue to review values <Icon name="arrow" />
+        </button>
       </div>
     </div>
   );

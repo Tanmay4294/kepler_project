@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/api.js";
 import { DEMO_ANSWERS } from "../lib/demo.js";
+import Icon from "../components/Icon.jsx";
 import { useSession } from "../state/sessionContext.js";
 
 export default function Welcome() {
@@ -36,89 +37,70 @@ export default function Welcome() {
   }
 
   return (
-    <div className="page-narrow">
-      <h1>Check your scholarship packet before you submit.</h1>
-      <p className="lead">
-        {api.mode === "mock"
-          ? "You’re in the fictional demo. Upload sample documents to try document review and see simulated results."
-          : "Prepare your PM-USP CSSS application. Upload documents, review the values FormGuard reads, and correct anything that needs attention. Scholarship verification is not yet available."}
-      </p>
-
-      {endedNotice && (
-        <div className="notice ok" role="status">
-          {endedNotice}
+    <div className="welcome">
+      {endedNotice && <div className="notice ok" role="status">{endedNotice}</div>}
+      <section className="hero">
+        <div className="hero-copy">
+          <p className="eyebrow">PM-USP CSSS application preparation</p>
+          <h1>Get your scholarship documents ready.</h1>
+          <p className="lead">Prepare your answers, upload your documents, and check what FormGuard reads against the original page.</p>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="hero-actions">
+            {state.sessionId ? (
+              <button type="button" onClick={() => navigate("/questions")} disabled={busy !== null}>
+                Resume application <Icon name="arrow" />
+              </button>
+            ) : (
+              <>
+                <button type="button" onClick={() => begin("start")} disabled={busy !== null}>
+                  {busy === "start" ? "Starting?" : "Start application"} <Icon name="arrow" />
+                </button>
+                {api.mode === "mock" && (
+                  <button className="btn-secondary" type="button" onClick={() => begin("demo")} disabled={busy !== null}>
+                    {busy === "demo" ? "Loading demo?" : "Try demo"}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+          <p className="hero-note"><Icon name="lock" /> Your uploads stay in your private session.</p>
         </div>
-      )}
-
-      <div className="card-grid">
-        <section className="card">
-          <h2>
-            <span aria-hidden="true">✓ </span>What you can do
-          </h2>
-          <ul>
-            <li>Save questionnaire answers and upload your documents.</li>
-            <li>Review extracted values against highlighted document previews.</li>
-            <li>Leave uncertain or missing information unresolved.</li>
-          </ul>
+        <section className="hero-workflow" aria-labelledby="workflow-title">
+          <h2 id="workflow-title">How document review works</h2>
+          <div className="workflow-art" aria-hidden="true">
+            <div className="sample-paper">
+              <span className="sample-title">CLASS XII MARKSHEET</span>
+              <span className="sample-line" />
+              <mark>Student name</mark>
+              <span className="sample-line short" />
+              <span className="sample-line" />
+            </div>
+            <div className="sample-review">
+              <Icon name="eye" />
+              <span>Compare with source</span>
+            </div>
+          </div>
+          <ol className="workflow-steps">
+            <li>Answer questions</li><li>Add documents</li><li>Review values</li>
+          </ol>
         </section>
-
-        <section className="card">
-          <h2>
-            <span aria-hidden="true">? </span>What it cannot check
-          </h2>
-          <ul>
-            <li>
-              Whether you are above the 80th percentile on your board&apos;s
-              list.
-            </li>
-            <li>
-              Whether your institute is recognised and has active AISHE status.
-            </li>
-            <li>Whether your bank account is Aadhaar-seeded.</li>
-          </ul>
-          <p className="hint">
-            Check these separately before submitting your application.
-          </p>
-        </section>
-      </div>
-
-      <section className="card privacy">
-        <h2>Your privacy</h2>
-        <p>
-          In real mode, documents are read on the FormGuard server without an
-          external AI service. Use Delete session to request removal. The browser
-          also requests deletion after 15 minutes of inactivity. Server sessions
-          expire after 24 hours by default. Use fictional SPECIMEN documents in the demo.
-        </p>
-        <p className="hint">
-          FormGuard is not an official verification. The institute and state
-          decide.
-        </p>
       </section>
 
-      {error && (
-        <p className="error" role="alert">
-          Error: {error}
-        </p>
-      )}
-
-      <div className="actions">
-        {state.sessionId ? (
-          <button type="button" className="btn-full" onClick={() => navigate("/questions")} disabled={busy !== null}>
-            Resume session
-          </button>
-        ) : (
-          <>
-            <button type="button" className="btn-full" onClick={() => begin("start")} disabled={busy !== null}>
-              {busy === "start" ? "Starting…" : "Start a new session"}
-            </button>
-            {api.mode === "mock" && (
-              <button type="button" className="btn-secondary btn-full" onClick={() => begin("demo")} disabled={busy !== null}>
-                {busy === "demo" ? "Loading demo…" : "Try demo"}
-              </button>
-            )}
-          </>
-        )}
+      <div className="welcome-details">
+        <section>
+          <span className="section-icon"><Icon name="lock" /></span>
+          <div>
+            <h2>Your documents stay private</h2>
+            <p>FormGuard reads files on its own server. Use <strong>Delete session</strong> to request removal. The browser also requests deletion after 15 minutes of inactivity. Server sessions expire after 24 hours by default.</p>
+          </div>
+        </section>
+        <section>
+          <span className="section-icon"><Icon name="info" /></span>
+          <div>
+            <h2>Scholarship verification is still pending</h2>
+            <p>Check your board percentile, institute recognition and Aadhaar bank seeding separately. FormGuard has no role in official scholarship approval.</p>
+          </div>
+        </section>
       </div>
     </div>
   );

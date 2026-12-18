@@ -1,4 +1,4 @@
-"""Make 30 fictional SPECIMEN packets and expected results.
+"""Generate fictional SPECIMEN packets and expected results.
 
 30 packets: 10 for development, 20 held out.
 Cases: clean, father/name mismatch, missing document, unreadable (blurry)
@@ -7,6 +7,7 @@ photo, rotated clear photo, and packets with several issues.
 Run from the project root: python tools/samples.py
 Needs: pip install pymupdf reportlab pillow
 """
+import argparse
 import json
 import pathlib
 import shutil
@@ -31,26 +32,6 @@ STUDENTS = [
     ("ISHAN SPECIMEN BOSE", "SUBIR SPECIMEN BOSE", "SP-000852", "30-10-2006", "4,30,000", "02-07-2026"),
     ("PRIYA SPECIMEN JOSHI", "MAHESH SPECIMEN JOSHI", "SP-000963", "11-12-2005", "2,75,000", "05-07-2026"),
     ("ADITYA SPECIMEN KULKARNI", "VIJAY SPECIMEN KULKARNI", "SP-001074", "19-04-2006", "1,50,000", "08-07-2026"),
-    ("TANVI SPECIMEN SHAH", "NILESH SPECIMEN SHAH", "SP-001185", "08-09-2006", "3,90,000", "10-07-2026"),
-    ("NIKHIL SPECIMEN CHATTERJEE", "SANJAY SPECIMEN CHATTERJEE", "SP-001296", "23-01-2006", "3,10,000", "12-07-2026"),
-    ("RITIKA SPECIMEN NANDA", "BIREN SPECIMEN NANDA", "SP-001307", "02-06-2006", "2,05,000", "15-07-2026"),
-    ("HARSH SPECIMEN AGARWAL", "MUKESH SPECIMEN AGARWAL", "SP-001418", "17-03-2006", "4,60,000", "18-07-2026"),
-    ("DIVYA SPECIMEN PILLAI", "RAMAN SPECIMEN PILLAI", "SP-001529", "29-07-2005", "2,40,000", "20-07-2026"),
-    ("MANAV SPECIMEN THAKUR", "RAJESH SPECIMEN THAKUR", "SP-001630", "06-12-2006", "1,75,000", "22-07-2026"),
-    ("ANANYA SPECIMEN GHOSH", "DEBASISH SPECIMEN GHOSH", "SP-001741", "12-04-2006", "3,50,000", "25-07-2026"),
-    ("DEV SPECIMEN MALHOTRA", "SANJEEV SPECIMEN MALHOTRA", "SP-001852", "26-09-2006", "4,05,000", "27-07-2026"),
-    ("SANYA SPECIMEN KAUR", "HARJIT SPECIMEN SINGH", "SP-001963", "15-02-2006", "2,95,000", "29-07-2026"),
-    ("YASH SPECIMEN TRIVEDI", "KETAN SPECIMEN TRIVEDI", "SP-002074", "03-08-2006", "2,60,000", "01-08-2026"),
-    ("NAISHA SPECIMEN BORA", "DHRUBA SPECIMEN BORA", "SP-002185", "21-05-2006", "1,85,000", "03-08-2026"),
-    ("KARAN SPECIMEN SOLANKI", "VIKRAM SPECIMEN SOLANKI", "SP-002296", "09-10-2005", "4,20,000", "05-08-2026"),
-    ("SIMRAN SPECIMEN GILL", "GURMEET SPECIMEN GILL", "SP-002307", "18-01-2006", "3,35,000", "08-08-2026"),
-    ("OM SPECIMEN DUBEY", "ARUN SPECIMEN DUBEY", "SP-002418", "07-07-2006", "2,15,000", "10-08-2026"),
-    ("KIARA SPECIMEN DSOUZA", "ROY SPECIMEN DSOUZA", "SP-002529", "24-03-2006", "3,80,000", "12-08-2026"),
-    ("VEDANT SPECIMEN SHUKLA", "ALOK SPECIMEN SHUKLA", "SP-002630", "13-11-2006", "1,45,000", "15-08-2026"),
-    ("IRA SPECIMEN MISHRA", "VIVEK SPECIMEN MISHRA", "SP-002741", "01-06-2005", "3,00,000", "17-08-2026"),
-    ("AYAN SPECIMEN QURESHI", "IMRAN SPECIMEN QURESHI", "SP-002852", "20-09-2006", "2,50,000", "20-08-2026"),
-    ("MIRA SPECIMEN BHATTACHARYA", "SOUMYA SPECIMEN BHATTACHARYA", "SP-002963", "04-04-2006", "4,40,000", "22-08-2026"),
-    ("REYAN SPECIMEN CHANDRA", "TAPAS SPECIMEN CHANDRA", "SP-003074", "28-12-2005", "1,70,000", "25-08-2026"),
 ]
 
 # Packet plan: 10 development, 20 held out.
@@ -79,52 +60,11 @@ PACKETS = [
      "father": "M. JOSHI", "income": None, "expected": {"R7": "FIX", "R8": "FIX"}},
     {"id": "pack_10_mismatch_blurry_income", "split": "development", "case": "multiple", "student": 10,
      "father": "V. KULKARNI", "income": "blurry_png", "expected": {"R4": "CHECK", "R8": "FIX"}},
-    # Held out (20)
-    {"id": "pack_11_clean", "split": "held_out", "case": "clean", "student": 11,
-     "expected": {"R7": "PASS", "R8": "PASS"}},
-    {"id": "pack_12_clean_category", "split": "held_out", "case": "clean_category", "student": 12,
-     "category_answer": "sc", "category_cert": "SC", "expected": {"R7": "PASS", "R8": "PASS"}},
-    {"id": "pack_13_clean_rotated_income", "split": "held_out", "case": "clean_rotated", "student": 13,
-     "income": "rotated_png", "expected": {"R7": "PASS", "R8": "PASS"}},
-    {"id": "pack_14_clean_rotated_marksheet", "split": "held_out", "case": "clean_rotated", "student": 14,
-     "marksheet": "rotated_png", "expected": {"R7": "PASS", "R8": "PASS"}},
-    {"id": "pack_15_clean", "split": "held_out", "case": "clean", "student": 15,
-     "expected": {"R7": "PASS", "R8": "PASS"}},
-    {"id": "pack_16_clean_category", "split": "held_out", "case": "clean_category", "student": 16,
-     "category_answer": "st", "category_cert": "ST", "expected": {"R7": "PASS", "R8": "PASS"}},
-    {"id": "pack_17_clean", "split": "held_out", "case": "clean", "student": 17,
-     "expected": {"R7": "PASS", "R8": "PASS"}},
-    {"id": "pack_18_father_name_mismatch", "split": "held_out", "case": "father_name_mismatch", "student": 18,
-     "father": "S. MALHOTRA", "expected": {"R8": "FIX"}},
-    {"id": "pack_19_father_initial_mismatch", "split": "held_out", "case": "father_name_mismatch", "student": 19,
-     "father": "H. SINGH", "expected": {"R8": "FIX"}},
-    {"id": "pack_20_missing_income", "split": "held_out", "case": "missing_income", "student": 20,
-     "income": None, "expected": {"R7": "FIX"}},
-    {"id": "pack_21_missing_marksheet", "split": "held_out", "case": "missing_marksheet", "student": 21,
-     "marksheet": None, "expected": {"R7": "FIX"}},
-    {"id": "pack_22_missing_category", "split": "held_out", "case": "missing_category", "student": 22,
-     "category_answer": "st", "expected": {"R7": "FIX"}},
-    {"id": "pack_23_blurry_income", "split": "held_out", "case": "unreadable_income", "student": 23,
-     "income": "blurry_png", "expected": {"R4": "CHECK"}},
-    {"id": "pack_24_unreadable_income_rotated", "split": "held_out", "case": "unreadable_income", "student": 24,
-     "income": "blurry_png", "expected": {"R4": "CHECK"}},
-    {"id": "pack_25_blurry_marksheet", "split": "held_out", "case": "unreadable_marksheet", "student": 25,
-     "marksheet": "blurry_png", "expected": {"R8": "CHECK"}},
-    {"id": "pack_26_father_name_mismatch", "split": "held_out", "case": "father_name_mismatch", "student": 26,
-     "father": "A. KUMAR", "expected": {"R8": "FIX"}},
-    {"id": "pack_27_missing_income", "split": "held_out", "case": "missing_income", "student": 27,
-     "income": None, "expected": {"R7": "FIX"}},
-    {"id": "pack_28_mismatch_blurry_income", "split": "held_out", "case": "multiple", "student": 28,
-     "father": "I. QURESHI", "income": "blurry_png", "expected": {"R4": "CHECK", "R8": "FIX"}},
-    {"id": "pack_29_missing_category_blurry_income", "split": "held_out", "case": "multiple", "student": 29,
-     "category_answer": "obc", "income": "blurry_png", "expected": {"R4": "CHECK", "R7": "FIX"}},
-    {"id": "pack_30_mismatch_missing_category", "split": "held_out", "case": "multiple", "student": 30,
-     "father": "T. CHANDRA", "category_answer": "obc", "expected": {"R7": "FIX", "R8": "FIX"}},
 ]
 
 
 def make_doc(path, title, rows):
-    c = canvas.Canvas(str(path), pagesize=A4)
+    c = canvas.Canvas(str(path), pagesize=A4, invariant=True)
     w, h = A4
     c.saveState()
     c.setFillGray(0.88)
@@ -222,10 +162,27 @@ def write_from_pdf_or_png(d, base, kind, draw_pdf):
     src.unlink()
 
 
-def build_packet(p):
+def api_answers(s, p):
+    """Answers in the same shape and keys the frontend sends to the backend."""
+    return {
+        "course": "regular",
+        "gap_year": "no",
+        "board_list": "yes",
+        "income": int(s["income"].replace(",", "")),
+        "other_scholarship": "no",
+        "category": p.get("category_answer", "general"),
+        "has_disability": False,
+        "name_aadhaar": s["name"],
+        "father_aadhaar": s["father"],
+        "dob_aadhaar": s["dob"],
+        "roll_typed": s["roll"],
+    }
+
+
+def build_packet(p, students, root):
     pid = p["id"]
-    s = normalize_student(STUDENTS[p["student"] - 1])
-    d = ROOT / pid
+    s = normalize_student(students[p["student"] - 1])
+    d = root / pid
     if d.exists():
         shutil.rmtree(d)
     d.mkdir(parents=True, exist_ok=True)
@@ -242,9 +199,7 @@ def build_packet(p):
     if p.get("category_cert"):
         category(d / "category.pdf", s, p["category_cert"], f"SP-CAT-{p['student']:04d}")
 
-    answers = {"name": s["name"], "father": s["father"], "roll": s["roll"]}
-    if p.get("category_answer"):
-        answers["category"] = p["category_answer"]
+    answers = api_answers(s, p)
 
     expected = {
         "id": pid,
@@ -258,11 +213,21 @@ def build_packet(p):
 
 
 def main():
-    if ROOT.exists():
-        shutil.rmtree(ROOT)
-    for p in PACKETS:
-        build_packet(p)
-    print(f"Done: {len(PACKETS)} packets in {ROOT}")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--held-out", action="store_true", help="regenerate the local reserved split")
+    args = parser.parse_args()
+    root, students, packets = ROOT, STUDENTS, PACKETS
+    if args.held_out:
+        root = ROOT.parent / "held_out"
+        cases = root / "cases.json"
+        if not cases.is_file():
+            parser.error("The reserved case definitions are available only on the evaluator's machine.")
+        reserved = json.loads(cases.read_text())
+        students = STUDENTS + reserved["STUDENTS"]
+        packets = reserved["PACKETS"]
+    for packet in packets:
+        build_packet(packet, students, root)
+    print(f"Done: {len(packets)} packets in {root}")
 
 
 if __name__ == "__main__":

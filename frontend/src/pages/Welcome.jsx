@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/api.js";
 import { DEMO_ANSWERS } from "../lib/demo.js";
-import { useSession } from "../state/session.jsx";
+import { useSession } from "../state/sessionContext.js";
 
 export default function Welcome() {
   const { state, dispatch } = useSession();

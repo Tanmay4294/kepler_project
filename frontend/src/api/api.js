@@ -1,7 +1,7 @@
 import { mock } from "./mockApi.js";
 
 const BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-const MOCK = import.meta.env.VITE_USE_MOCK === "1";
+const MOCK = import.meta.env.MODE === "mock" && import.meta.env.VITE_USE_MOCK === "1";
 
 export class ApiError extends Error {
   constructor(status, message) {

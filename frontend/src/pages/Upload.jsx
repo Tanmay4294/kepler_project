@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/api.js";
 import { missingSlots, requiredDocs, validateFile } from "../lib/docs.js";
 import { goExpired, isSessionGone } from "../lib/session.js";
-import { useSession } from "../state/session.jsx";
+import { useSession } from "../state/sessionContext.js";
 
 export default function Upload() {
   const { state, dispatch } = useSession();

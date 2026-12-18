@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { api } from "../api/api.js";
 import { goExpired, isSessionGone } from "../lib/session.js";
-import { useSession } from "../state/session.jsx";
+import { useSession } from "../state/sessionContext.js";
 
 const STEPS = [
   {

@@ -3,9 +3,17 @@
   "split": "development",
   "case": "missing_income",
   "answers": {
-    "name": "MEERA SPECIMEN IYER",
-    "father": "KRISHNAN SPECIMEN IYER",
-    "roll": "SP-000305"
+    "course": "regular",
+    "gap_year": "no",
+    "board_list": "yes",
+    "income": 410000,
+    "other_scholarship": "no",
+    "category": "general",
+    "has_disability": false,
+    "name_aadhaar": "MEERA SPECIMEN IYER",
+    "father_aadhaar": "KRISHNAN SPECIMEN IYER",
+    "dob_aadhaar": "22-07-2005",
+    "roll_typed": "SP-000305"
   },
   "expected_findings": {
     "R7": "FIX"

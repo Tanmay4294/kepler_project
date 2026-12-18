@@ -3,9 +3,17 @@
   "split": "development",
   "case": "clean_rotated",
   "answers": {
-    "name": "ROHAN SPECIMEN VERMA",
-    "father": "DINESH SPECIMEN VERMA",
-    "roll": "SP-000638"
+    "course": "regular",
+    "gap_year": "no",
+    "board_list": "yes",
+    "income": 365000,
+    "other_scholarship": "no",
+    "category": "general",
+    "has_disability": false,
+    "name_aadhaar": "ROHAN SPECIMEN VERMA",
+    "father_aadhaar": "DINESH SPECIMEN VERMA",
+    "dob_aadhaar": "05-05-2006",
+    "roll_typed": "SP-000638"
   },
   "expected_findings": {
     "R7": "PASS",

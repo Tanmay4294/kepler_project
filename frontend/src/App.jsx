@@ -8,7 +8,7 @@ import Questions from "./pages/Questions.jsx";
 import Report from "./pages/Report.jsx";
 import Upload from "./pages/Upload.jsx";
 import Welcome from "./pages/Welcome.jsx";
-import { useSession } from "./state/session.jsx";
+import { useSession } from "./state/sessionContext.js";
 
 const IDLE_MINUTES = 15;
 

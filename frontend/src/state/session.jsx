@@ -1,6 +1,7 @@
-import { createContext, useContext, useReducer } from "react";
+import { useReducer } from "react";
+import { SessionContext } from "./sessionContext.js";
 
-export const initial = {
+const initial = {
   sessionId: null,
   answers: {},
   docs: {},
@@ -53,14 +54,7 @@ function reducer(s, a) {
   }
 }
 
-const Ctx = createContext(null);
-
 export function SessionProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, initial);
-  return <Ctx.Provider value={{ state, dispatch }}>{children}</Ctx.Provider>;
+  return <SessionContext.Provider value={{ state, dispatch }}>{children}</SessionContext.Provider>;
 }
-
-export const useSession = () => useContext(Ctx);
-
-export const allConfirmed = (fields) =>
-  fields.length > 0 && fields.every((f) => f.confirmed);

@@ -3,9 +3,17 @@
   "split": "development",
   "case": "father_name_mismatch",
   "answers": {
-    "name": "VIKRAM SPECIMEN PATIL",
-    "father": "SURESH SPECIMEN PATIL",
-    "roll": "SP-000214"
+    "course": "regular",
+    "gap_year": "no",
+    "board_list": "yes",
+    "income": 280000,
+    "other_scholarship": "no",
+    "category": "general",
+    "has_disability": false,
+    "name_aadhaar": "VIKRAM SPECIMEN PATIL",
+    "father_aadhaar": "SURESH SPECIMEN PATIL",
+    "dob_aadhaar": "14-03-2006",
+    "roll_typed": "SP-000214"
   },
   "expected_findings": {
     "R8": "FIX"

@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:mock": "vite --mode mock",
+    "build:mock": "vite build --mode mock",
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview"

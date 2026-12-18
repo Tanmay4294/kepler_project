@@ -1,47 +1,50 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/api.js";
 import HighlightViewer from "../components/HighlightViewer.jsx";
 import { goExpired, isSessionGone } from "../lib/session.js";
-import { allConfirmed, useSession } from "../state/session.jsx";
+import { allConfirmed, useSession } from "../state/sessionContext.js";
 
 export default function Confirm() {
   const { state, dispatch } = useSession();
   const navigate = useNavigate();
   const [activeId, setActiveId] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const [completed, setCompleted] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
 
   const fieldCount = state.fields.length;
 
-  const loadFields = useCallback(async () => {
-    if (!state.sessionId) return;
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const res = await api.getFields(state.sessionId);
-      const list = Array.isArray(res) ? res : (res?.fields ?? []);
-      dispatch({ type: "FIELDS", fields: list });
-    } catch (err) {
-      if (isSessionGone(err)) {
-        goExpired(dispatch, navigate);
-        return;
-      }
-      setLoadError(
-        err instanceof ApiError
-          ? err.message
-          : "Could not load the values from your documents. Try again.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [state.sessionId, dispatch, navigate]);
+  const { sessionId } = state;
+  const loaded = completed?.sessionId === sessionId && completed.attempt === attempt;
+  const loading = fieldCount === 0 && !loaded;
+  const loadError = loaded ? completed.error : null;
 
   useEffect(() => {
-    if (state.sessionId && fieldCount === 0) loadFields();
-  }, [state.sessionId, fieldCount, loadFields]);
+    if (!sessionId || fieldCount > 0) return;
+    let active = true;
+    async function loadFields() {
+      try {
+        const res = await api.getFields(sessionId);
+        if (!active) return;
+        dispatch({ type: "FIELDS", fields: Array.isArray(res) ? res : (res?.fields ?? []) });
+        setCompleted({ sessionId, attempt });
+      } catch (err) {
+        if (!active) return;
+        if (isSessionGone(err)) {
+          goExpired(dispatch, navigate);
+          return;
+        }
+        const error = err instanceof ApiError
+          ? err.message
+          : "Could not load the values from your documents. Try again.";
+        setCompleted({ sessionId, attempt, error });
+      }
+    }
+    loadFields();
+    return () => { active = false; };
+  }, [sessionId, fieldCount, dispatch, navigate, attempt]);
 
   if (!state.sessionId) return <Navigate to="/" replace />;
 
@@ -96,7 +99,7 @@ export default function Confirm() {
       {loadError && (
         <div className="notice warn" role="alert">
           <p className="error">Error: {loadError}</p>
-          <button type="button" className="btn-secondary" onClick={loadFields}>
+          <button type="button" className="btn-secondary" onClick={() => setAttempt((n) => n + 1)}>
             Try again
           </button>
         </div>

@@ -73,9 +73,9 @@ These are marked "Check yourself". FormGuard does not guess them. It does not pr
   - `src/state/session.jsx` — session state, stale marking, confirmations
   - `src/styles/` — `tokens.css` palette and `app.css` layout
 - `backend/` — FastAPI backend, OCR and rule engine (owned by the other teammate; not in this repository yet)
-- `tools/samples.py` — makes the 30 fictional SPECIMEN packets
+- `tools/samples.py` — generates fictional SPECIMEN packets
 - `tools/mock_pages.py` — makes mock-mode page images for the Confirm screen
-- `samples/packets/` — 30 generated packets with `expected.json`
+- `samples/packets/` — 10 development packets with `expected.json`
 - `eval/score.py` — scores results against expected findings
 - `eval/usability_record.md` — blank record for 5 usability tests
 - `docs/` — screenshots, demo script, post drafts, submission checklist
@@ -86,13 +86,13 @@ Install Node.js (current LTS). Python 3.11+ is needed for the sample tools.
 
 ```bash
 cd frontend
-npm install
-npm run dev
+npm ci
+npm run dev:mock
 ```
 
 Open the address Vite prints (normally `http://localhost:5173`).
 
-`frontend/.env.local` sets `VITE_USE_MOCK=1`. In mock mode the app uses fake responses from `src/api/mockApi.js` and does not need the backend. When the backend is ready, remove that line or set it to `0`, and set `VITE_API_URL` if needed. `frontend/.env.example` lists both variables.
+The committed `frontend/.env.mock` enables the development mock. Use `npm run build:mock` for a mock build. To use the real backend, start it separately and run `npm run dev` (or `npm run build` for production). The API defaults to `http://localhost:8000`. Set `VITE_API_URL` in `frontend/.env.local` to use a different address.
 
 To try Upload, use `samples/packets/pack_01_clean/marksheet.pdf` and `income.pdf`.
 
@@ -113,10 +113,12 @@ python -m pip install pymupdf reportlab pillow
 python tools/samples.py
 ```
 
-This writes 30 fictional packets to `samples/packets/`. All files are marked SPECIMEN and have no real data. Every packet has an `expected.json` with `split` (`development` or `held_out`), `case`, `answers`, `expected_findings` and `expected_fields`.
+This generates the ten development packets (01–10) in `samples/packets/`. Each contains fictional SPECIMEN documents and an `expected.json` with API-ready answers and expected findings. The expected findings cover R4, R7 and R8.
 
-- **10 development packets:** `pack_01` to `pack_10`.
-- **20 held-out packets:** `pack_11` to `pack_30`.
+The evaluator keeps packets 11–30 and their generator inputs in the ignored local folder `samples/held_out/`. The checker author should use only the development packets until the checker is frozen for the final run. The reserved cases appeared in earlier Git history. If they informed tuning, disclose that when reporting results. On the evaluator's machine, `python tools/samples.py --held-out` regenerates them and `python eval/score.py samples/held_out results` scores the final backend output.
+
+Across both splits:
+
 - **10 clean, 15 with one issue, 5 with several issues.** Cases include clean, father name mismatch, missing income, missing marksheet, missing category certificate, blurry (unreadable) income or marksheet, and rotated clear photos.
 
 Mock-mode page images for the Confirm screen are in `frontend/public/samples/` (`marksheet-1.png`, `income-1.png`). To rebuild them, run `python tools/mock_pages.py` (needs `pymupdf` and `reportlab`). They are used only when `VITE_USE_MOCK=1`.
@@ -175,7 +177,7 @@ Usability tests: **not run yet.** Use `eval/usability_record.md` and record real
 
 ## Known limitations and open gaps
 
-- **Mock mode only right now.** `getFields` returns two fixture fields and `check` always returns the same R8 finding. Correcting a value and rerunning does not clear the warning in mock mode. Real extraction, rule evaluation, storage and session handling need the teammate's backend.
+- **Development mock.** The mock compares the typed father’s name with the saved marksheet field. Correct the field, confirm it and rerun to clear the R8 warning. Use the real backend for the final demo and evaluation.
 - **Refresh loses the session.** State is in memory; a browser reload returns to Welcome.
 - **No PDF report export yet.**
 - **No public deployment yet.** The app has been tested locally at `http://127.0.0.1:5173`.

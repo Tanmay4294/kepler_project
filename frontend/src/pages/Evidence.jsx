@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/api.js";
 import HighlightViewer from "../components/HighlightViewer.jsx";
 import { StatusBadge } from "./Report.jsx";
-import { useSession } from "../state/session.jsx";
+import { useSession } from "../state/sessionContext.js";
 
 export default function Evidence() {
   const { state } = useSession();

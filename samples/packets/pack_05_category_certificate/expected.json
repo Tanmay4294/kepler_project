@@ -3,10 +3,17 @@
   "split": "development",
   "case": "clean_category",
   "answers": {
-    "name": "SNEHA SPECIMEN REDDY",
-    "father": "NARESH SPECIMEN REDDY",
-    "roll": "SP-000527",
-    "category": "obc"
+    "course": "regular",
+    "gap_year": "no",
+    "board_list": "yes",
+    "income": 445000,
+    "other_scholarship": "no",
+    "category": "obc",
+    "has_disability": false,
+    "name_aadhaar": "SNEHA SPECIMEN REDDY",
+    "father_aadhaar": "NARESH SPECIMEN REDDY",
+    "dob_aadhaar": "27-02-2006",
+    "roll_typed": "SP-000527"
   },
   "expected_findings": {
     "R7": "PASS",

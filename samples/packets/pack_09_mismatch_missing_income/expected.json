@@ -3,9 +3,17 @@
   "split": "development",
   "case": "multiple",
   "answers": {
-    "name": "PRIYA SPECIMEN JOSHI",
-    "father": "MAHESH SPECIMEN JOSHI",
-    "roll": "SP-000963"
+    "course": "regular",
+    "gap_year": "no",
+    "board_list": "yes",
+    "income": 275000,
+    "other_scholarship": "no",
+    "category": "general",
+    "has_disability": false,
+    "name_aadhaar": "PRIYA SPECIMEN JOSHI",
+    "father_aadhaar": "MAHESH SPECIMEN JOSHI",
+    "dob_aadhaar": "11-12-2005",
+    "roll_typed": "SP-000963"
   },
   "expected_findings": {
     "R7": "FIX",

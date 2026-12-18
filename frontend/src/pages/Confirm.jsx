@@ -15,6 +15,7 @@ export default function Confirm() {
   const request = useRef(false);
   const preview = useRef(null);
   const [zoom, setZoom] = useState(1);
+  const [fitWidth, setFitWidth] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
   const [filter, setFilter] = useState("all");
   const [selection, setSelection] = useState(null);
@@ -69,10 +70,16 @@ export default function Confirm() {
     setSelection({ docId: field.document_id, page: evidence?.page_number ?? 1, evidence, label: field.label, fieldId: field.id });
     setFocusRequest((value) => value + 1);
     if (moveToPreview && window.matchMedia("(max-width: 760px)").matches) {
-      setZoom((value) => Math.max(2, value));
+      if (!fitWidth) setZoom((value) => Math.max(2, value));
       preview.current?.focus({ preventScroll: true });
       preview.current?.scrollIntoView({ block: "start" });
     }
+  }
+
+  function fitPreview(width) {
+    setFitWidth(width);
+    setZoom(1);
+    setFocusRequest((value) => value + 1);
   }
 
   function returnToField() {
@@ -173,15 +180,17 @@ export default function Confirm() {
                 <button className="btn-secondary" type="button" aria-label="Zoom out" disabled={zoom <= 1}
                   onClick={() => setZoom((value) => Math.max(1, value - 0.25))}><Icon name="minus" /></button>
                 <button className="btn-secondary" type="button" aria-label="Fit page" title="Fit page"
-                  onClick={() => { setZoom(1); setFocusRequest((value) => value + 1); }}>
+                  aria-pressed={!fitWidth && zoom === 1} onClick={() => fitPreview(false)}>
                   {zoom === 1 ? "Fit" : `${zoom * 100}%`}
                 </button>
+                <button className="btn-secondary" type="button" aria-pressed={fitWidth && zoom === 1}
+                  onClick={() => fitPreview(true)}>Fit width</button>
                 <button className="btn-secondary" type="button" aria-label="Zoom in" disabled={zoom >= 3}
                   onClick={() => setZoom((value) => Math.min(3, value + 0.25))}><Icon name="plus" /></button>
               </div>
             </div>
             <DocumentPreview documentId={doc?.id} page={shown.page} box={box} label={box ? shown.label : null}
-              zoom={zoom} focusRequest={focusRequest} />
+              zoom={zoom} fitWidth={fitWidth} focusRequest={focusRequest} />
           </section>
         )}
 

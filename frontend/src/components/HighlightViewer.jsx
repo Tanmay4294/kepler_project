@@ -10,7 +10,7 @@ function validBox(box) {
 }
 
 // box = { x, y, w, h } as fractions (0 to 1) of the page image, origin top-left
-export default function HighlightViewer({ src, box, label, zoom, focusRequest }) {
+export default function HighlightViewer({ src, box, label, zoom, fitWidth, focusRequest }) {
   const [failedSrc, setFailedSrc] = useState(null);
   const [image, setImage] = useState(null);
   const canvas = useRef(null);
@@ -40,7 +40,7 @@ export default function HighlightViewer({ src, box, label, zoom, focusRequest })
     const observer = new ResizeObserver(align);
     observer.observe(viewport);
     return () => observer.disconnect();
-  }, [ready, src, focusRequest, zoom, x, y, w, h]);
+  }, [ready, src, focusRequest, zoom, fitWidth, x, y, w, h]);
 
   const figure = (
     <figure className="page" style={zoom ? { "--page-ratio": ready ? image.ratio : 0.7, "--zoom": zoom } : undefined}>
@@ -68,7 +68,8 @@ export default function HighlightViewer({ src, box, label, zoom, focusRequest })
     </figure>
   );
   return zoom ? (
-    <div className="preview-canvas" ref={canvas} tabIndex={0} role="region" aria-label="Scrollable document preview">
+    <div className={fitWidth ? "preview-canvas fit-width" : "preview-canvas"}
+      ref={canvas} tabIndex={0} role="region" aria-label="Scrollable document preview">
       {figure}
     </div>
   ) : figure;

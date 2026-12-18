@@ -4,7 +4,7 @@ import { api, ApiError } from "../api/api.js";
 import { goExpired, isSessionGone } from "../lib/session.js";
 import HighlightViewer from "./HighlightViewer.jsx";
 
-export default function DocumentPreview({ documentId, page, box, label, zoom, focusRequest }) {
+export default function DocumentPreview({ documentId, page, box, label, zoom, fitWidth, focusRequest }) {
   const { state: { sessionId }, dispatch } = useSession();
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState(null);
@@ -42,5 +42,5 @@ export default function DocumentPreview({ documentId, page, box, label, zoom, fo
       </button>
     </div>
   );
-  return <HighlightViewer src={result.src} box={box} label={label} zoom={zoom} focusRequest={focusRequest} />;
+  return <HighlightViewer src={result.src} box={box} label={label} zoom={zoom} fitWidth={fitWidth} focusRequest={focusRequest} />;
 }

@@ -1,0 +1,22 @@
+{
+  "id": "pack_07_missing_category",
+  "split": "development",
+  "case": "missing_category",
+  "answers": {
+    "course": "regular",
+    "gap_year": "no",
+    "board_list": "yes",
+    "income": 225000,
+    "other_scholarship": "no",
+    "category": "obc",
+    "has_disability": false,
+    "name_aadhaar": "KAVYA SPECIMEN MENON",
+    "father_aadhaar": "ANIL SPECIMEN MENON",
+    "dob_aadhaar": "16-08-2005",
+    "roll_typed": "SP-000741"
+  },
+  "expected_findings": {
+    "R7": "FIX"
+  },
+  "expected_fields": {}
+}

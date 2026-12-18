@@ -1,10 +1,24 @@
+# Python environments and caches
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# Dependencies and build output
+node_modules/
+build/
+dist/
+dist-ssr/
+*.egg-info/
+
+# Local environment files
 .env
 .env.*
 !.env.example
+!/frontend/.env.mock
+
+# Local application data and private test artifacts
 .formguard/
 *.db
 *.db-*
@@ -13,8 +27,12 @@ __pycache__/
 *.sqlite3
 *.sqlite3-*
 uploads/
+test-private/
+/samples/held_out/
+
+# Temporary files and logs
 tmp/
 temp/
 *.tmp
 *.part
-test-private/
+*.log

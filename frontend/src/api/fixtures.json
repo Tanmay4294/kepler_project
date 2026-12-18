@@ -1,0 +1,52 @@
+{
+  "fields": [
+    {
+      "id": "f1",
+      "document": "marksheet",
+      "page": 1,
+      "key": "father_name",
+      "label": "Father's name",
+      "value": "RAMESH S. KUMAR",
+      "confidence": 0.96,
+      "needs_review": false,
+      "confirmed": false,
+      "box": { "x": 0.12, "y": 0.31, "w": 0.30, "h": 0.03 }
+    },
+    {
+      "id": "f2",
+      "document": "income",
+      "page": 1,
+      "key": "annual_income",
+      "label": "Annual income (Rs)",
+      "value": "3?0000",
+      "confidence": 0.41,
+      "needs_review": true,
+      "confirmed": false,
+      "box": { "x": 0.20, "y": 0.52, "w": 0.18, "h": 0.03 }
+    }
+  ],
+  "findings": [
+    {
+      "rule_id": "R8",
+      "status": "FIX",
+      "blocks_eligibility": false,
+      "title": "Father's name differs from the marksheet",
+      "message": "The application and the marksheet must match exactly.",
+      "values": [
+        { "label": "You typed", "value": "RAMESH SPECIMEN KUMAR" },
+        {
+          "label": "Marksheet",
+          "value": "RAMESH S. KUMAR",
+          "document": "marksheet",
+          "page": 1,
+          "box": { "x": 0.12, "y": 0.31, "w": 0.30, "h": 0.03 }
+        }
+      ],
+      "source": {
+        "label": "Official FAQ, Q15(a)",
+        "url": "https://scholarships.gov.in/public/schemeGuidelines/FAQ_DOHE_CSSS.pdf"
+      },
+      "next_step": "Ask your institute which spelling is correct, then correct the application."
+    }
+  ]
+}

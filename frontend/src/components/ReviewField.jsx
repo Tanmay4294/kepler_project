@@ -45,7 +45,10 @@ export default function ReviewField({
       {field.candidates.length > 1 && (
         <label className="toolbar-control">
           Extracted candidate
-          <select value={candidateIndex} onChange={(event) => onSelect(Number(event.target.value))}>
+          <select value={candidateIndex} onChange={(event) => {
+            setAttested(false);
+            onSelect(Number(event.target.value));
+          }}>
             {field.candidates.map((item, index) => (
               <option key={index} value={index}>Page {item.evidence.page_number} · {item.original_value}</option>
             ))}

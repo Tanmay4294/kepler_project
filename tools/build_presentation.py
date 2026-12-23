@@ -400,9 +400,9 @@ notes(slide, "This slide is the core engineering argument. A finding is only as 
 
 # ---------- 9. Verification evidence ----------
 slide = new_slide("What was measured on 23 December 2026.", "Verification evidence", 9)
-stat(slide, 0.62, 1.6, 2.92, 1.55, "106", "backend tests passed; 3 OCR integration tests skipped (Tesseract not installed)", color=TEAL, fill=MINT)
+stat(slide, 0.62, 1.6, 2.92, 1.55, "110", "backend tests passed, including 3 real Tesseract 5.5.6 OCR tests; 0 skipped", color=TEAL, fill=MINT)
 stat(slide, 3.72, 1.6, 2.92, 1.55, "12", "frontend contract tests passed; lint 0 errors; production build OK", color=TEAL, fill=MINT)
-stat(slide, 6.82, 1.6, 2.92, 1.55, "13 / 13", "planted issues matched on 10 development packets (100%); 0 of 2 clean packets raised a false needs-attention warning", color=GREEN, fill=GREEN_BG)
+stat(slide, 6.82, 1.6, 2.92, 1.55, "12 / 12", "planted issues matched on 10 development packets (100%); 0 of 3 clean packets raised a false needs-attention warning", color=GREEN, fill=GREEN_BG)
 stat(slide, 9.92, 1.6, 2.82, 1.55, "13", "real-API browser acceptance steps passed with headless Chrome", color=GREEN, fill=GREEN_BG)
 add_rect(slide, 0.62, 3.4, 7.5, 3.15, WHITE, line=LINE)
 add_text(slide, 0.88, 3.56, 7.0, 0.35, "Browser acceptance covered the real path", size=14.5, color=NAVY, bold=True)
@@ -413,19 +413,20 @@ add_bullets(slide, 0.88, 3.98, 7.0, 2.45, [
     "Attested correction saved; stale banner shown; rerun produced 0 needs attention, 11 passed.",
     "External revision bump on focus marked the report stale; rerun worked.",
     "Delete session showed the notice; API returned 404 for session and check.",
-    "OCR-unavailable image upload showed OCR unavailable and an R7 manual-review finding.",
+    "Tesseract 5.5.6 (eng + osd): 3/3 OCR tests passed; 3 blurry images gave R7 needs_attention, 1 clear rotated image passed.",
 ], size=10.8, gap=3, spacing=1.0)
 add_rect(slide, 8.32, 3.4, 4.42, 3.15, AMBER_BG, line=LINE)
 add_text(slide, 8.56, 3.56, 3.95, 0.35, "How to read these numbers", size=14.5, color=AMBER, bold=True)
 add_bullets(slide, 8.56, 3.98, 3.95, 2.45, [
     "10 development packets only; the held-out set was not inspected.",
     "Synthetic SPECIMEN data, not real applicants.",
-    "Tesseract was not installed, so true OCR recognition was not exercised; its unavailable path is tested.",
+    "OCR is measured on synthetic images only; the browser run covered the OCR-unavailable path before Tesseract was installed.",
     "No usability sessions have been run yet; the record is a blank template.",
 ], size=10.8, gap=5, spacing=1.0)
-notes(slide, "Report only what was measured. Backend 106 passed, 3 skipped because Tesseract is not installed. Frontend 12 tests, lint and build pass. "
-             "The ten development packets matched all 13 planted expectations with no false needs-attention warning on the two clean packets. "
-             "The browser acceptance used Chrome against the real FastAPI and Vite servers. OCR-unavailable handling was exercised, but real OCR recognition was not because the binary is missing.")
+notes(slide, "Report only what was measured. Backend 110 passed, including three real Tesseract 5.5.6 OCR integration tests. Frontend 12 tests, lint and build pass. "
+             "The ten development packets matched all 12 planted expectations with no false needs-attention warning on the three clean packets. "
+             "Image packets were measured with Tesseract 5.5.6: blurry images become R7 needs_attention and the clear rotated image passes. "
+             "The browser acceptance used Chrome against the real FastAPI and Vite servers before Tesseract was installed, so it covered the OCR-unavailable path.")
 
 # ---------- 10. Privacy ----------
 slide = new_slide("Private by default, local by design.", "Privacy and controls", 10)
@@ -449,7 +450,7 @@ slide = new_slide("What is not done yet.", "Limits and next steps", 11)
 add_rect(slide, 0.62, 1.55, 5.9, 4.95, WHITE, line=LINE)
 add_text(slide, 0.9, 1.72, 5.3, 0.35, "Known limits", size=15, color=NAVY, bold=True)
 add_bullets(slide, 0.9, 2.15, 5.3, 4.15, [
-    "Tesseract OCR is not installed in this environment. Native PDF text works; scanned images report OCR unavailable or manual review until Tesseract is configured.",
+    "Tesseract 5.5.6 is installed and tested on synthetic images. Real scans, photos, handwriting and other languages are not evaluated.",
     "No public deployment yet; tested locally on 127.0.0.1. Production security review is still required before hosting.",
     "R3 and conditional category/disability policies stay manual where AY 2026–27 guidance is unconfirmed.",
     "English only; marksheet and income extraction only.",
@@ -458,13 +459,13 @@ add_bullets(slide, 0.9, 2.15, 5.3, 4.15, [
 add_rect(slide, 6.82, 1.55, 5.92, 4.95, MINT, line=None)
 add_text(slide, 7.1, 1.72, 5.35, 0.35, "Next steps", size=15, color=TEAL_DARK, bold=True)
 add_bullets(slide, 7.1, 2.15, 5.35, 4.15, [
-    "Install Tesseract 5 with eng + osd data, set TESSERACT_CMD, and run the 3 OCR integration tests plus image packets.",
+    "Test OCR on harder synthetic images and other languages; current OCR evidence covers four synthetic English images.",
     "Run the 5-person usability study and record real timings and failures.",
     "Review a hosted deployment's security and privacy before sharing public links.",
     "Track AY 2026–27 policy updates and replace prior-cycle guidance when official mappings appear.",
     "Keep the held-out packet set untouched for an independent evaluation.",
 ], size=11.8, gap=10, spacing=1.06)
-notes(slide, "We are explicit about what is missing. Tesseract is the main unverified OCR dependency in this environment. The app still behaves safely: it reports OCR unavailable and asks for a manual review. Hosting needs a security review first. Usability tests must be real, so the template remains blank.")
+notes(slide, "We are explicit about what is missing. OCR was measured with Tesseract 5.5.6 on synthetic images: the integration tests pass and the image packets behave correctly. Real-world scans and handwriting remain untested. The app still behaves safely when OCR is missing: it reports OCR unavailable and asks for a manual review. Hosting needs a security review first. Usability tests must be real, so the template remains blank.")
 
 # ---------- 12. Close ----------
 slide = prs.slides.add_slide(BLANK)

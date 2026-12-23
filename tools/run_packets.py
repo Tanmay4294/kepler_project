@@ -105,12 +105,9 @@ def validate_report(report):
             problems.append(f"{where}: invalid status {status!r}")
         else:
             counts[status] += 1
-        if not isinstance(finding.get("title"), str) or not finding["title"].strip():
-            problems.append(f"{where}: missing title")
-        if status in ("needs_attention", "manual_review", "passed"):
-            for key in ("message", "next_step"):
-                if not isinstance(finding.get(key), str) or not finding[key].strip():
-                    problems.append(f"{where}: missing {key}")
+        for key in ("title", "message", "next_step"):
+            if not isinstance(finding.get(key), str) or not finding[key].strip():
+                problems.append(f"{where}: {key} must be non-empty text")
         source_ids = finding.get("source_ids")
         if not isinstance(source_ids, list) or not source_ids:
             problems.append(f"{where}: source_ids must be non-empty")

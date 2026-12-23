@@ -24,11 +24,11 @@ Official page: <https://kepler.aichargelabs.com/hackathon/> · Unstop listing:
 | Item | Status | Where / notes |
 | --- | --- | --- |
 | Working app (real frontend + backend + R1–R11) | Done locally | Real mode tested on `127.0.0.1:5173` + `127.0.0.1:8000`. Not publicly deployed. |
-| Backend regression tests | Done | 106 passed, 3 skipped (Tesseract not installed). `docs/testing_evidence.md`. |
+| Backend regression tests | Done | 110 passed, 0 skipped (includes 3 real Tesseract 5.5.6 OCR integration tests). `docs/testing_evidence.md`. |
 | Frontend tests, lint, build | Done | 12 passed, lint 0 errors, build OK. |
-| Development packet run | Done | 10/10 packets, 0 contract problems, 13/13 planted expectations matched, 0/2 clean false warnings. |
+| Development packet run | Done | 10/10 packets, 0 contract problems, 12/12 planted expectations matched, 0/3 clean false warnings (with real OCR on the image packets). |
 | Held-out evaluation | Not run / not inspected | Historical held-out set is not present in this repo and must stay untouched. Report only measured numbers. |
-| Real-API browser acceptance | Done | 13 checks passed in headless Chrome against real backend, including Meera correction, stale invalidation, delete → 404 and OCR-unavailable path. |
+| Real-API browser acceptance | Done | 13 checks passed in headless Chrome against real backend, including Meera correction, stale invalidation, delete → 404 and OCR-unavailable path (run before Tesseract was installed). |
 | Screenshots | Done | `docs/assets/screenshots/` from real API + fictional SPECIMEN data. Embedded in README and deck. |
 | Presentation | Done | `docs/presentation/FormGuard_First_Orbit.pptx`, 12 slides with speaker notes. Rebuild: `python tools/build_presentation.py`. |
 | Architecture diagram | Done | `docs/assets/architecture.svg` and `.png`; embedded in README and deck. |
@@ -45,14 +45,13 @@ Official page: <https://kepler.aichargelabs.com/hackathon/> · Unstop listing:
 | LinkedIn post | Draft ready; posting pending | `docs/submission_posts.md`. Replace placeholders and test links logged out. |
 | Instagram reel | Script ready; recording/posting pending | `docs/submission_posts.md`. Use only SPECIMEN data. |
 | Public deployment | **Not done** | Complete a security/privacy review before hosting. Not required for the repo, but needed if you share a live [APP_URL]. |
-| OCR recognition verification | **Not done** | Tesseract is not installed locally; 3 integration tests skip. Install Tesseract 5 (`eng`, `osd`), set `TESSERACT_CMD`, rerun tests and image packets. |
+| OCR recognition verification | Done | Tesseract 5.5.6 (`eng`, `osd`) installed per user; 3/3 OCR integration tests pass; 4 synthetic image packets re-measured: 3 blurry → R7 `needs_attention` (unreadable), 1 clear rotated → R7 `passed`. Not a real-world accuracy claim. |
 
 ## Gaps that affect the submission
 
-1. **Tesseract not installed in this environment.** Native PDF text works and
-   OCR-unavailable handling is tested. Do not claim OCR accuracy. Install
-   Tesseract and rerun the 3 OCR integration tests and image packets before
-   making OCR claims.
+1. **OCR evidence is synthetic.** Tesseract 5.5.6 is installed and measured on
+   synthetic English images. Do not claim real-world OCR accuracy; real scans,
+   photos, handwriting and other languages were not tested.
 2. **Held-out evaluation not run.** The 10 packets are the synthetic development
    set. Report the measured development result with its sample size and caveat.
 3. **Usability sessions not run.** Leave `eval/usability_record.md` blank or
@@ -75,12 +74,12 @@ Official page: <https://kepler.aichargelabs.com/hackathon/> · Unstop listing:
 - [x] Record the Meera Sen real-backend flow and store the clip.
 - [x] Write the presentation, architecture diagram, README, abstract/innovation,
       R1–R11 explanation, sources/schedule note and API contract.
-- [ ] Install Tesseract 5, set `TESSERACT_CMD`, rerun the 3 OCR tests and the
-      image packets; update `docs/testing_evidence.md` only with new measured
-      results.
+- [x] Install Tesseract 5.5.6 per user (`eng`, `osd`), set `TESSERACT_CMD`,
+      rerun the 3 OCR tests and the image packets; update
+      `docs/testing_evidence.md` only with new measured results.
 - [ ] Run 5 real usability sessions and fill `eval/usability_record.md`.
-- [ ] Review the branch diff, commit, and push/merge only with owner approval.
-      Never overwrite `main` or delete Git history.
+- [x] Review the branch diff, commit, and push to `origin/main` with owner
+      approval. Git history was preserved (fast-forward).
 - [ ] Confirm the GitHub repository is public and contains a Kepler-created pull
       request (if required by the organiser).
 - [ ] Replace every placeholder in `docs/submission_posts.md`; test links while

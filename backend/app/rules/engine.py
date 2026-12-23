@@ -526,11 +526,11 @@ class Evaluator:
             messages = {
                 "manual_value": (
                     "The income amount was entered manually. A manual entry cannot satisfy a reviewed "
-                    "document-field requirement.",
+                    "document-field requirement."
                 ),
                 "unattested_correction": (
                     "The corrected income amount is not attested. Tick the attestation to cite the "
-                    "highlighted place on the certificate.",
+                    "highlighted place on the certificate."
                 ),
                 "invalid_candidate_link": "The corrected income amount is not linked to a usable extracted candidate.",
                 "candidate_unnormalized": "The extracted income amount is ambiguous and needs an explicit correction.",

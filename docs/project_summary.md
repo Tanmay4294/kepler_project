@@ -45,8 +45,8 @@ service.
 > the applicant can correct it with an attestation, rerun the check, and see the
 > updated report. FormGuard is not an official verification; the institute and
 > state decide. The demo uses fictional SPECIMEN data. Measured on 10 synthetic
-> development packets, the engine matched 13 of 13 planted expectations with no
-> false needs-attention warning on the two clean packets.
+> development packets, the engine matched 12 of 12 planted expectations with no
+> false needs-attention warning on the three clean packets.
 
 Character count of the blockquote text: checked by `python tools/check_summary.py`
 (see repository); keep it between 50 and 1200 characters.

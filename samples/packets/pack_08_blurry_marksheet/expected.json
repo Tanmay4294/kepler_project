@@ -30,7 +30,7 @@
     "dob_otr": "2006-10-30"
   },
   "expected_findings": {
-    "R7:document_marksheet": "manual_review",
+    "R7:document_marksheet": "needs_attention",
     "R8:student_name": "insufficient_information"
   }
 }

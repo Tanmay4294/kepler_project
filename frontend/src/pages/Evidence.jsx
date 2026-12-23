@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/api.js";
 import DocumentPreview from "../components/DocumentPreview.jsx";
-import { candidateBox, evidenceBox } from "../lib/review.js";
+import { candidateBox } from "../lib/review.js";
 import { StatusBadge } from "./Report.jsx";
 import { useSession } from "../state/sessionContext.js";
 
@@ -121,13 +121,7 @@ export default function Evidence() {
   const rows = finding ? (Array.isArray(finding.evidence) ? realRows(finding) : legacyRows(finding)) : [];
   const hasDocument = (row) => Boolean(row.docId);
   const shown = shownIndex != null ? rows[shownIndex] : rows.find(hasDocument);
-  const metadata = state.docs.find((doc) => doc.id === shown?.docId)
-    ?.pages.find((item) => item.page_number === shown?.page);
-  let box = shown?.box ?? null;
-  if (api.mode === "real" && shown && !box && finding?.evidence) {
-    // Legacy fallback if a value carries a raw bbox evidence object.
-    box = evidenceBox(shown.evidence, metadata);
-  }
+  const box = shown?.box ?? null;
 
   if (!state.sessionId) return <Navigate to="/" replace />;
   if (!api.verificationAvailable) return <Navigate to="/report" replace />;
@@ -155,7 +149,7 @@ export default function Evidence() {
   const legacySource = finding.source;
   const hasSources = sources.length > 0 || Boolean(legacySource?.url);
   const isReal = Array.isArray(finding.evidence);
-  const editStep = EDIT_STEP[finding.rule_id] ?? 0;
+  const editStep = EDIT_STEP[finding.rule_id];
 
   return (
     <div className="evidence-page">
@@ -265,7 +259,7 @@ export default function Evidence() {
             <button type="button" onClick={() => navigate("/confirm")}>
               {isReal ? "Correct extracted value" : "Correct a value"}
             </button>
-            {isReal && (
+            {isReal && editStep !== undefined && (
               <button type="button" className="btn-secondary"
                 onClick={() => navigate("/questions", { state: { step: editStep } })}>
                 Edit application answers

@@ -21,6 +21,8 @@ With no override, the server checks PATH first and the standard Windows install 
 TESSERACT_CMD='C:/Program Files/Tesseract-OCR/tesseract.exe'
 ```
 
+A per-user Windows install works too. Set `TESSERACT_CMD` to that install path, for example `C:/Users/<you>/AppData/Local/Programs/Tesseract-OCR/tesseract.exe`.
+
 Use the selected executable with `--version` and `--list-langs` to verify the installation. OCR pages return `ocr_unavailable` when the chosen executable or required English data is missing. Pages with usable embedded text still work.
 
 ## Authorization and expiry

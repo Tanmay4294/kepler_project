@@ -300,6 +300,31 @@ def test_r4_income_boundaries_decimal_strings_and_unreviewed_inputs(client: Test
     assert finding(report2, "R7", "document_marksheet")["status"] == "passed"
 
 
+def test_r4_manual_and_unattested_income_messages_are_text(client: TestClient) -> None:
+    url, auth = new_session(client)
+    put_answers(client, url, auth)
+    upload(client, url, auth, make_pdf(MARKSHEET_TEXT), "marksheet")
+    upload(client, url, auth, make_pdf("Applicant Name: Meera Sen\nIssued on: 01-06-2026"),
+           "income_certificate", "income.pdf")
+    income_field = fields(client, url, auth)["annual_family_income"]
+    manual = client.put(f"{url}/fields/{income_field['id']}", headers=auth,
+                        json={"action": "manual", "value": "320000"})
+    assert manual.status_code == 200, manual.text
+    manual_result = finding(check(client, url, auth), "R4", "income")
+    assert manual_result["reason_code"] == "income_manual_value"
+    assert isinstance(manual_result["message"], str) and manual_result["message"]
+
+    url2, auth2 = prepared(client)
+    income2 = fields(client, url2, auth2)["annual_family_income"]
+    plain = client.put(f"{url2}/fields/{income2['id']}", headers=auth2, json={
+        "action": "correct", "candidate_index": 0, "value": "320000",
+    })
+    assert plain.status_code == 200, plain.text
+    unattested = finding(check(client, url2, auth2), "R4", "income")
+    assert unattested["reason_code"] == "income_unattested_correction"
+    assert isinstance(unattested["message"], str) and "attested" in unattested["message"]
+
+
 def test_r4_multiple_documents_need_selection_and_basis_confirmation(client: TestClient) -> None:
     url, auth = new_session(client)
     put_answers(client, url, auth)

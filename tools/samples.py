@@ -41,8 +41,10 @@ STUDENTS = [
 # "marksheet"/"income": "pdf", "rotated_png", "blurry_png" or None (missing).
 # "category_answer" adds the answer key; "category_cert" adds the certificate PDF.
 # Expected statuses are canonical rule-engine statuses; keys are (rule_id, check_key).
-# Image packets depend on Tesseract. Without Tesseract they report ocr_unavailable
-# and R7 manual_review; these expectations describe that environment.
+# Image packets are measured with Tesseract 5 (eng + osd). Blurry images yield no
+# usable text, so R7 reports needs_attention (document_illegible). The clear rotated
+# image is reoriented and passes. Without Tesseract, image pages report
+# ocr_unavailable and R7 manual_review instead.
 PACKETS = [
     {"id": "pack_01_clean", "split": "development", "case": "clean", "student": 1,
      "expected": {
@@ -54,22 +56,22 @@ PACKETS = [
     {"id": "pack_03_missing_income", "split": "development", "case": "missing_income", "student": 3,
      "income": None, "expected": {"R7:document_income_certificate": "needs_attention", "R4:income": "insufficient_information"}},
     {"id": "pack_04_blurry_income", "split": "development", "case": "unreadable_income", "student": 4,
-     "income": "blurry_png", "expected": {"R7:document_income_certificate": "manual_review", "R4:income": "insufficient_information"}},
+     "income": "blurry_png", "expected": {"R7:document_income_certificate": "needs_attention", "R4:income": "insufficient_information"}},
     {"id": "pack_05_category_certificate", "split": "development", "case": "clean_category", "student": 5,
      "category_answer": "obc", "category_cert": "OBC-NCL",
      "expected": {"R7:document_category_certificate": "passed", "R7:document_income_certificate": "passed", "R8:student_name": "passed"}},
     {"id": "pack_06_rotated_income", "split": "development", "case": "clean_rotated", "student": 6,
-     "income": "rotated_png", "expected": {"R7:document_income_certificate": "manual_review"}},
+     "income": "rotated_png", "expected": {"R7:document_income_certificate": "passed"}},
     {"id": "pack_07_missing_category", "split": "development", "case": "missing_category", "student": 7,
      "category_answer": "obc", "expected": {"R7:document_category_certificate": "needs_attention", "R7:document_income_certificate": "passed"}},
     {"id": "pack_08_blurry_marksheet", "split": "development", "case": "unreadable_marksheet", "student": 8,
-     "marksheet": "blurry_png", "expected": {"R7:document_marksheet": "manual_review", "R8:student_name": "insufficient_information"}},
+     "marksheet": "blurry_png", "expected": {"R7:document_marksheet": "needs_attention", "R8:student_name": "insufficient_information"}},
     {"id": "pack_09_mismatch_missing_income", "split": "development", "case": "multiple", "student": 9,
      "father": "M. JOSHI", "income": None,
      "expected": {"R7:document_income_certificate": "needs_attention", "R8:father_name": "needs_attention"}},
     {"id": "pack_10_mismatch_blurry_income", "split": "development", "case": "multiple", "student": 10,
      "father": "V. KULKARNI", "income": "blurry_png",
-     "expected": {"R7:document_income_certificate": "manual_review", "R8:father_name": "needs_attention"}},
+     "expected": {"R7:document_income_certificate": "needs_attention", "R8:father_name": "needs_attention"}},
 ]
 
 

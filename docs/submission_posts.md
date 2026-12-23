@@ -41,11 +41,13 @@ Built with Kepler for the First Orbit hackathon. [TEAM / ROLES LINE]
 Try it: [APP_URL]
 Code: [REPO_URL]
 
-Measured on 10 synthetic development packets: FormGuard matched 13 of 13
-planted expectations with 0 false needs-attention warnings on the 2 clean
+Measured on 10 synthetic development packets: FormGuard matched 12 of 12
+planted expectations with 0 false needs-attention warnings on the 3 clean
 packets. That is a small synthetic development set, not an independent
-evaluation or a guarantee of real-world accuracy. Real OCR recognition and
-usability testing are not yet verified.
+evaluation or a guarantee of real-world accuracy. Real OCR was measured on four
+synthetic images with Tesseract 5.5.6: blurry images became needs-attention
+(unreadable), and a clear rotated image passed. Usability testing is not yet
+verified.
 
 #Scholarship #CSSS #FormGuard #FirstOrbit #Kepler
 
@@ -73,8 +75,8 @@ only. Not an official verification. The institute and state decide.
 
 Built with Kepler for First Orbit. Try it: [APP_URL] Code: [REPO_URL]
 
-Measured on 10 synthetic development packets: 13 of 13 planted expectations
-matched, 0 false needs-attention warnings on 2 clean packets. Small synthetic
+Measured on 10 synthetic development packets: 12 of 12 planted expectations
+matched, 0 false needs-attention warnings on 3 clean packets. Small synthetic
 development set; not an independent evaluation.
 
 #Scholarship #CSSS #FormGuard #FirstOrbit #Kepler
@@ -85,8 +87,8 @@ development set; not an independent evaluation.
       `[TEAM / ROLES LINE]`.
 - [ ] Use only measured result numbers from `docs/testing_evidence.md`, with the
       sample size and synthetic-data caveat.
-- [ ] Do not claim OCR accuracy; Tesseract was not installed in the test
-      environment.
+- [ ] Do not claim real-world OCR accuracy; OCR results come from four
+      synthetic images tested with Tesseract 5.5.6.
 - [ ] Say the results are from synthetic development packets, not real
       applicants or held-out evaluation.
 - [ ] You may mention the Delete session button and the 15-minute idle expiry;

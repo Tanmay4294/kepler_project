@@ -30,7 +30,7 @@
     "dob_otr": "2006-04-19"
   },
   "expected_findings": {
-    "R7:document_income_certificate": "manual_review",
+    "R7:document_income_certificate": "needs_attention",
     "R8:father_name": "needs_attention"
   }
 }

@@ -94,7 +94,7 @@ const STEPS = [
           { value: "unusual", label: "Another unusual session" },
           { value: "unsure", label: "Not sure" },
         ],
-        help: "Choose Other or Not sure if your board calendar was unusual. FormGuard does not infer a gap from dates.",
+        help: "Choose Compartment, Another unusual session or Not sure if your board calendar was unusual. FormGuard does not infer a gap from dates.",
       },
       {
         key: "board_list",

@@ -19,13 +19,16 @@ All screenshots, documents and packets use fictional **SPECIMEN** data.
 - R1–R11 implemented with five canonical statuses, evidence links, official
   source citations, conservative manual-review fallbacks, revision tracking and
   stale-result invalidation.
-- Measured on 23 December 2026: **106 backend tests passed** (3 OCR integration
-  tests skipped: Tesseract not installed), **12 frontend tests passed**, lint 0
-  errors, production build OK, **13/13 planted issues matched** on 10 synthetic
-  development packets with **0/2 clean packets** raising a false needs-attention
-  warning, and **13 real-API browser acceptance checks passed**.
-- Not yet done: public deployment, real OCR recognition in this environment,
-  usability sessions with real participants, and a held-out evaluation.
+- Measured on 23 December 2026: **110 backend tests passed** (including 3 real
+  Tesseract 5.5.6 OCR integration tests, 0 skipped), **12 frontend tests
+  passed**, lint 0 errors, production build OK, **12/12 planted issues matched**
+  on 10 synthetic development packets with **0/3 clean packets** raising a false
+  needs-attention warning, and **13 real-API browser acceptance checks passed**.
+- Real OCR is measured with Tesseract 5.5.6 (`eng` + `osd`): blurry synthetic
+  images give R7 `needs_attention` (`document_illegible`), and a clear rotated
+  image is reoriented and passes R7.
+- Not yet done: public deployment, usability sessions with real participants,
+  and a held-out evaluation.
 
 Full results and commands: [docs/testing_evidence.md](docs/testing_evidence.md).
 
@@ -54,7 +57,8 @@ SPECIMEN documents.
 
 ![Report screen after correction](docs/assets/screenshots/08-report-after-correction.png)
 
-**OCR-unavailable document shown as a manual-review finding**
+**OCR-unavailable document shown as a manual-review finding (captured before
+Tesseract was installed)**
 
 ![Report screen showing OCR unavailable handling](docs/assets/screenshots/10-ocr-report.png)
 
@@ -195,7 +199,8 @@ Install Python 3.12, a current Node.js LTS release, and (for scanned/image
 documents) Tesseract 5 with English data. PDFs with usable embedded text work
 without Tesseract. See the [OCR setup in the API contract](docs/api_contract.md#install-and-configure-tesseract).
 If Tesseract is not installed, image pages report `ocr_unavailable` and
-FormGuard keeps them as manual-review findings.
+FormGuard keeps them as manual-review findings. For a per-user Windows install,
+set `TESSERACT_CMD` to its `tesseract.exe` path.
 
 From the repository root in PowerShell, set up and start the backend:
 
@@ -238,19 +243,25 @@ python eval/score.py samples/packets results
 
 Measured on 2026-12-23:
 
-- Backend: **106 passed, 3 skipped** (`test_ocr_integration.py`: Tesseract
-  executable unavailable).
+- Backend: **110 passed, 0 skipped** (`test_ocr_integration.py` ran against real
+  Tesseract 5.5.6 with `eng` and `osd` data; `TESSERACT_CMD` was set for the
+  test run).
 - Frontend: **12 passed**, lint 0 warnings/errors, build OK.
-- Development packets: **13/13 planted issues matched (100%)**, **0/2 clean
+- Development packets: **12/12 planted issues matched (100%)**, **0/3 clean
   packets** with a false `needs_attention` warning; 0 contract problems across
-  all 10 packets and the Meera demo.
+  all 10 packets and the Meera demo. These numbers use real OCR for the four
+  image packets.
+- Real OCR on the image packets: three blurry images return no usable text, so
+  R7 is `needs_attention` (`document_illegible`); the clear rotated image is
+  reoriented and passes R7.
 - Browser acceptance: 13 checks passed with real backend + Chrome (manual
   questionnaire to report, evidence highlight, attestation, correction, stale
   invalidation from local and external changes, rerun, delete → 404, OCR
-  unavailable path).
-- **Not measured:** held-out packets (not present or inspected), real OCR
-  recognition (Tesseract missing), usability with real participants, public
-  deployment.
+  unavailable path). The browser run happened before Tesseract was installed,
+  so screenshot 10 shows the OCR-unavailable path.
+- **Not measured:** held-out packets (not present or inspected), usability with
+  real participants, public deployment, and OCR on real-world documents
+  (OCR is measured on synthetic English images only).
 
 The 10 packets are synthetic development/regression data, not an independent
 evaluation. `eval/score.py` uses `(rule_id, check_key)` expectations.
@@ -295,10 +306,12 @@ untouched for a future reserved evaluation.
 
 ## Known limitations and open gaps
 
-- **OCR recognition is unverified in this environment.** Tesseract is not
-  installed, so the three OCR integration tests skip and image packets report
-  `ocr_unavailable` → R7 manual review. Install Tesseract, set `TESSERACT_CMD`,
-  and rerun the OCR tests and image packets before claiming OCR accuracy.
+- **OCR is tested on synthetic English images only.** Tesseract 5.5.6 (`eng`,
+  `osd`) passes the 3 OCR integration tests and the image packets on this
+  machine. Blurry images return `needs_attention` (unreadable); a clear rotated
+  image is reoriented and passes. Real scans, photos, handwriting and other
+  languages are not evaluated. Without Tesseract, image pages report
+  `ocr_unavailable` and stay manual review.
 - **Manual-review policies.** R3 (gap/fresh pathway) and EWS/disability
   conditional uploads stay manual where AY 2026–27 policy is unconfirmed.
   No official source was found for a 30 January 2027 deadline; see above.
@@ -328,7 +341,7 @@ untouched for a future reserved evaluation.
 > the applicant can correct it with an attestation, rerun the check, and see the
 > updated report. FormGuard is not an official verification; the institute and
 > state decide. The demo uses fictional SPECIMEN data. Measured on 10 synthetic
-> development packets, the engine matched 13 of 13 planted expectations with no
-> false needs-attention warning on the two clean packets.
+> development packets, the engine matched 12 of 12 planted expectations with no
+> false needs-attention warning on the three clean packets.
 
-Character count: 976 (allowed 50–1200). Run `python tools/check_summary.py`.
+Character count: 978 (allowed 50–1200). Run `python tools/check_summary.py`.

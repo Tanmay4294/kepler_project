@@ -19,9 +19,11 @@ track.
    (reload the page or click **Delete session**).
 5. Do not show real applicant documents. Do not quote accuracy numbers beyond
    the measured development-set results in `docs/testing_evidence.md`.
-6. The demo works without Tesseract because both PDFs have native text. Do not
-   claim OCR recognition; if you show a photo, say the environment reports OCR
-   unavailable and keeps it as manual review.
+6. The demo works without Tesseract because both PDFs have native text.
+   Tesseract 5.5.6 is now installed, but do not claim real-world OCR accuracy.
+   If you show the blurry photo in `samples/packets/pack_04_blurry_income/`,
+   say it is unreadable and becomes a needs-attention finding. Without OCR
+   installed, image pages report OCR unavailable and stay manual review.
 
 ## Demo path and talk track
 
@@ -63,9 +65,11 @@ track.
   with official lookup links. FormGuard never claims to verify them.
 - **“What happens if OCR is missing?”** Native PDF text still works. Image
   documents report OCR unavailable and R7 becomes manual review; the app does
-  not fail or invent values.
+  not fail or invent values. With Tesseract installed, blurry images report
+  unreadable (needs attention) and a clear rotated image is reoriented and
+  passes.
 - **“How accurate is it?”** On the 10 synthetic development packets it matched
-  13 of 13 planted expectations with no false needs-attention warning on the 2
+  12 of 12 planted expectations with no false needs-attention warning on the 3
   clean packets. That is a small development set, not an independent evaluation
   or a guarantee.
 

@@ -10,21 +10,30 @@ been run yet.
 
 ## 1. Backend regression suite
 
-Command: `python -m pytest backend/tests -q -rs`
+Tesseract 5.5.6 is installed per user on this machine (see section 5). Set the
+executable before running the tests:
+
+```bash
+export TESSERACT_CMD="C:/Users/Tanmay/AppData/Local/Programs/Tesseract-OCR/tesseract.exe"
+python -m pytest backend/tests -q -rs
+```
 
 ```
-106 passed, 3 skipped
-SKIPPED [3] backend/tests/test_ocr_integration.py:39: Tesseract executable unavailable
+110 passed
 ```
 
-The 106 passing tests cover session auth/expiry, upload validation and limits,
+No tests were skipped. The three OCR integration tests in
+`backend/tests/test_ocr_integration.py` ran against the real Tesseract 5.5.6
+executable for synthetic PDF, JPG and PNG uploads. They assert `extracted`
+status, `ocr` method, exact line text, word indices, OCR confidence, bounding
+box position, an identical GET receipt and temp-file cleanup.
+
+The other 107 tests cover session auth/expiry, upload validation and limits,
 document deletion, extraction and previews, field review and attestation,
 revision bumps, selections, document reviews, rulepack loading/validation, all
 R1–R11 branches, scope gate, evidence/source integrity, privacy/no-log checks,
 concurrency (409), missing rulepack (503), CORS headers, and no report writes.
-The three skipped tests exercise a real Tesseract executable. Tesseract is not
-installed on this machine, so true OCR recognition was not run; OCR-unavailable
-behaviour is tested and passed.
+OCR-unavailable and OCR-error paths are also covered by mocked tests.
 
 ## 2. Frontend regression suite, lint and build
 
@@ -44,9 +53,9 @@ normalisation and canonical status mapping.
 
 ## 3. Development packet run against the real API
 
-Command (backend running):
+Command (backend running with `TESSERACT_CMD` set):
 
-```
+```bash
 python tools/samples.py
 python tools/run_packets.py --api http://127.0.0.1:8000 --split all --out results
 python eval/score.py samples/packets results
@@ -59,9 +68,14 @@ sources, no eligibility flags, valid evidence geometry.
 
 ```
 Packets scored: 10 (results found: 10, missing: 0)
-Planted issues caught: 13/13 (100.0%)
-Clean packets with a false needs_attention warning: 0/2
-By rule: R4 2/2, R7 7/7, R8 4/4
+Planted issues caught: 12/12 (100.0%)
+Clean packets with a false needs_attention warning: 0/3
+By split:
+  development: planted caught 12/12 (100.0%); clean packets with a false needs_attention warning 0/3
+By rule:
+  R4: 2/2
+  R7: 6/6
+  R8: 4/4
 ```
 
 | Packet | Expected check status | Observed | Counts (passed / needs attention / manual / missing / N/A) |
@@ -69,22 +83,24 @@ By rule: R4 2/2, R7 7/7, R8 4/4
 | `pack_01_clean` | R7 marksheet+income passed, R8 all passed, R4 passed, R9 DOB passed | Matched all | 11 / 0 / 8 / 0 / 2 |
 | `pack_02_father_name_mismatch` | R8 father needs_attention, student passed | Matched | 10 / 1 / 8 / 0 / 2 |
 | `pack_03_missing_income` | R7 income needs_attention, R4 missing | Matched | 9 / 1 / 8 / 1 / 2 |
-| `pack_04_blurry_income` | R7 income manual_review (OCR unavailable), R4 missing | Matched | 8 / 0 / 9 / 2 / 2 |
+| `pack_04_blurry_income` | R7 income needs_attention (unreadable image), R4 missing | Matched | 8 / 1 / 8 / 2 / 2 |
 | `pack_05_category_certificate` | R7 category passed, income passed, R8 student passed | Matched | 12 / 0 / 8 / 0 / 1 |
-| `pack_06_rotated_income` | R7 income manual_review (OCR unavailable) | Matched | 9 / 0 / 9 / 1 / 2 |
+| `pack_06_rotated_income` | R7 income passed (clear rotated image) | Matched | 10 / 0 / 8 / 1 / 2 |
 | `pack_07_missing_category` | R7 category needs_attention, income passed | Matched | 11 / 1 / 8 / 0 / 1 |
-| `pack_08_blurry_marksheet` | R7 marksheet manual_review, R8 student missing | Matched | 6 / 0 / 9 / 4 / 2 |
+| `pack_08_blurry_marksheet` | R7 marksheet needs_attention (unreadable image), R8 student missing | Matched | 6 / 1 / 8 / 4 / 2 |
 | `pack_09_mismatch_missing_income` | R7 income needs_attention, R8 father needs_attention | Matched | 7 / 2 / 8 / 2 / 2 |
-| `pack_10_mismatch_blurry_income` | R7 income manual_review, R8 father needs_attention | Matched | 8 / 1 / 9 / 1 / 2 |
+| `pack_10_mismatch_blurry_income` | R7 income needs_attention (unreadable image), R8 father needs_attention | Matched | 8 / 2 / 8 / 1 / 2 |
 
 Notes on these numbers:
 
 - This is a **10-packet synthetic development set**, not an independent held-out
   evaluation. It exercises R4, R7 and R8 expectations; the other rules are
   covered by backend unit and API tests.
-- Image packets depend on Tesseract. Without Tesseract they report
-  `ocr_unavailable` → R7 `manual_review`. With Tesseract installed, image
-  extraction and these expectations must be re-measured.
+- Image packets were measured with Tesseract 5.5.6. The 3 packets that are now
+  clean (no expected `needs_attention`) are `pack_01`, `pack_05` and `pack_06`.
+- In `pack_06`, R4 income stayed `insufficient_information`: OCR extracted the
+  income page and R7 passed, but the extracted income field was left for
+  applicant review instead of being auto-confirmed.
 
 ## 4. Meera Sen scenario against the real backend
 
@@ -103,11 +119,36 @@ correction → check again.
   attention / 8 manual / 0 missing / 2 not applicable**. The evidence still
   carries the original candidate “Mira Sen” for highlighting.
 
-## 5. Authenticated real-API browser acceptance
+## 5. Real OCR recognition (Tesseract 5.5.6)
+
+- Install: official `tesseract-ocr` 5.5.6 Windows installer, silent per-user
+  install with `eng` and `osd` at
+  `C:\Users\Tanmay\AppData\Local\Programs\Tesseract-OCR`. `tesseract --version`
+  reports `5.5.6.20261219`; `--list-langs` reports `eng` and `osd`.
+- The test run and the backend used for the packet run pointed at this
+  executable through `TESSERACT_CMD`.
+- Integration tests: **3/3 passed** for synthetic PDF, JPG and PNG uploads
+  (section 1).
+- Image packets from the development run (section 3):
+
+| Packet | Image | Observed OCR outcome | Related findings |
+| --- | --- | --- | --- |
+| `pack_04_blurry_income` | blurry PNG | No usable words → unreadable | R7 income `needs_attention` (`document_illegible`); R4 income `insufficient_information` |
+| `pack_06_rotated_income` | clear PNG rotated 3° | Reoriented and text extracted → readable | R7 income `passed`; R4 income `insufficient_information` (extracted field left for review); R9 DOB `passed` |
+| `pack_08_blurry_marksheet` | blurry PNG | No usable words → unreadable | R7 marksheet `needs_attention` (`document_illegible`); R8 all three `insufficient_information`; R4 income `passed` |
+| `pack_10_mismatch_blurry_income` | blurry PNG | No usable words → unreadable | R7 income `needs_attention` (`document_illegible`); R8 father `needs_attention`; R4 income `insufficient_information` |
+
+- Limits: OCR is measured only on synthetic English images. Real scans, phone
+  photos, handwriting and other languages were not tested. This is not a
+  real-world OCR accuracy claim.
+
+## 6. Authenticated real-API browser acceptance
 
 Script run with headless Chrome against the Vite frontend and the real FastAPI
 backend (13 assertions passed, no page or console errors after adding the
-favicon):
+favicon). This run happened **before Tesseract was installed**, so image
+uploads reported `ocr_unavailable`. Browser acceptance was not repeated after
+the Tesseract installation.
 
 1. Welcome shows the real-mode page; no mock label.
 2. `POST /sessions` creates a session; token used as Bearer.
@@ -146,9 +187,11 @@ the same flow is `docs/assets/demo/formguard-meera-demo.webm` (VP9 WebM).
 Not covered by browser automation: mobile narrow layout (existing responsive
 CSS and earlier screenshots), 15-minute idle expiry (covered by unit/timer tests
 and code inspection, not by waiting 15 minutes in the browser), production
-deployment (not deployed), and real OCR recognition (Tesseract missing).
+deployment (not deployed), and OCR in the browser after Tesseract installation
+(OCR is covered by the real Tesseract integration tests and image packets in
+section 5).
 
-## 6. Usability evidence
+## 7. Usability evidence
 
 No usability sessions have been run. `eval/usability_record.md` remains a blank
 template. No timings or completion counts are claimed. Run real sessions with

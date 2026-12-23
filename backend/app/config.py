@@ -30,8 +30,9 @@ class Settings(BaseSettings):
     session_ttl_seconds: PositiveInt = 86400
     cleanup_interval_seconds: PositiveInt = 60
     tesseract_cmd: str | None = Field(default=None, validation_alias="TESSERACT_CMD")
+    rulepack_path: Path = Path("backend/rulepacks/pm-usp-csss-2026-27.yaml")
 
-    @field_validator("database_path", "storage_dir", mode="after")
+    @field_validator("database_path", "storage_dir", "rulepack_path", mode="after")
     @classmethod
     def resolve_path(cls, path: Path) -> Path:
         return (PROJECT_ROOT / path).resolve()

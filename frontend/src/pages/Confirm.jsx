@@ -4,7 +4,7 @@ import { api, ApiError } from "../api/api.js";
 import DocumentPreview from "../components/DocumentPreview.jsx";
 import ReviewField from "../components/ReviewField.jsx";
 import Icon from "../components/Icon.jsx";
-import { adaptField, adaptFindings, evidenceBox, isReviewed } from "../lib/review.js";
+import { adaptField, evidenceBox, isReviewed, reportFromResult } from "../lib/review.js";
 import { goExpired, isSessionGone } from "../lib/session.js";
 import { useSession } from "../state/sessionContext.js";
 
@@ -117,11 +117,12 @@ export default function Confirm() {
     setSaveError(null);
     try {
       const result = await api.check(sessionId);
-      dispatch({ type: "FINDINGS", sessionId, findings: adaptFindings(result) });
+      const { findings, report } = reportFromResult(result);
+      dispatch({ type: "FINDINGS", sessionId, findings, report });
       navigate("/report");
     } catch (err) {
       if (isSessionGone(err)) goExpired(dispatch, sessionId);
-      else setSaveError({ id: "report", text: err instanceof ApiError ? err.message : "Could not run the demo." });
+      else setSaveError({ id: "report", text: err instanceof ApiError ? err.message : "Could not run the check." });
     } finally {
       request.current = false;
       setSaving(null);
@@ -145,7 +146,7 @@ export default function Confirm() {
         )}
       </header>
 
-      {loading && <p className="notice" role="status">Loading extracted values?</p>}
+      {loading && <p className="notice" role="status">Loading extracted values…</p>}
       {error && (
         <div className="notice warn">
           <p className="error" role="alert">{error}</p>
@@ -239,7 +240,7 @@ export default function Confirm() {
           <Link to="/upload" className="btn-secondary btn-link" aria-disabled={Boolean(saving)}
             onClick={(event) => { if (saving) event.preventDefault(); }}>Back to uploads</Link>
           <button type="button" disabled={loading || Boolean(error) || Boolean(saving) || unsaved} onClick={finish}>
-            {saving === "report" ? "Running demo?" : "Continue to report"} <Icon name="arrow" />
+            {saving === "report" ? "Running check…" : api.mode === "mock" ? "Continue to report" : "Run check"} <Icon name="arrow" />
           </button>
         </div>
       </div>

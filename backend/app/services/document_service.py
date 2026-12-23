@@ -121,6 +121,7 @@ class DocumentService:
                     ),
                 )
                 insert_fields(connection, fields)
+                self.sessions.bump_revision(connection, session_id)
         except BaseException:
             if created_file:
                 path.unlink(missing_ok=True)
@@ -146,6 +147,7 @@ class DocumentService:
             ).fetchone()
             if row is None:
                 raise HTTPException(404, "Document not found")
+            self.sessions.bump_revision(connection, session_id)
         # The record is already gone. If the file cannot be removed now, the cleanup loop retries.
         try:
             document_path(self.sessions.storage_dir, document_id, DocumentType(row["file_type"])).unlink(
@@ -180,7 +182,10 @@ class DocumentService:
                 tuple(LABELS),
             )
             for row in rows:
-                insert_fields(connection, extract_fields(read_document(row)))
+                extracted = extract_fields(read_document(row))
+                if extracted:
+                    insert_fields(connection, extracted)
+                    self.sessions.bump_revision(connection, UUID(row["session_id"]))
 
     def cleanup_orphans(self) -> None:
         # Serialize with upload transactions so a file being written cannot be mistaken for an orphan.

@@ -31,3 +31,16 @@ For each citation record the official URL and locator, issuer, document AY label
 Maintain official deadline records separately by scheme, AY, application track and stage. Store the source, revision, checked-at time, date/time precision, and timezone where confirmed. The local research inventory records an observed schedule for comparison. Run 1 uses manually maintained, configurable records. Without a rechecked, applicable source for a stage, display a manual link without an asserted deadline. Confirm conflicting notices against the current CSSS row and fresh notices before updating configuration. Automatic synchronization and live government lookups are deferred.
 
 Local research references used for this draft include the home-directory research inventory, its single R8 research draft, and the repository README. The implemented [API contract](api_contract.md), the backend field models, and the questionnaire establish current product capabilities.
+
+## AY 2026–27 schedule register (checked 2026-12-23)
+
+Source: NSP All-Scholarships CSSS (Merit Based Scheme) row and AY 2026–27 announcements. Rulepack schedule revision: `nsp-2026-12-23`.
+
+| Stage | Official local date | Source |
+| --- | --- | --- |
+| Fresh student application | 31 December 2026 | N-SCHEME-LIST |
+| Defective application verification | 15 January 2027 | N-SCHEME-LIST |
+| Institute verification (L1) | 15 January 2027 | N-SCHEME-LIST |
+| DNO/SNO/MNO verification (L2) | 31 January 2027 | N-SCHEME-LIST |
+
+**30 January versus 31 January 2027.** Some third-party summaries show 30 January 2027. No official NSP page or notice with 30 January 2027 was found on 2026-12-23. The official CSSS row shows **31 January 2027**; that date is a Sunday. The rulepack keeps 31 January 2027, does not move it to a working day, and reports every stage as a manual reminder without claiming that the portal is open or closed. Recheck the official row before each cycle; if NSP changes the date, update `backend/rulepacks/pm-usp-csss-2026-27.yaml`, bump the schedule revision, and rerun checks. See [rule_engine_overview.md](rule_engine_overview.md#ay-202627-deadline-register-and-the-30-vs-31-january-question).

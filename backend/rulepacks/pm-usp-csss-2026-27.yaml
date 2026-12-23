@@ -1,0 +1,285 @@
+# FormGuard PM-USP CSSS rulepack for fresh applications, academic year 2026-27.
+# Sources are the official documents listed in docs/scholarship_sources.md.
+# Checked on 2026-12-23. Change a value only with a newer official source.
+id: pm-usp-csss
+version: "1.0.0"
+academic_year: "2026-27"
+application_track: "fresh"
+schema_version: "1"
+income_limit_inr: "450000"
+
+sources:
+  - id: G-4-i
+    title: "PM-USP Central Sector Scheme of Scholarship (CSSS) guidelines"
+    issuer: "Ministry of Education, Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/CSSS_GUIDLINES_07022024_updated.pdf"
+    locator: "Section 4(i), board percentile"
+    document_ay: null
+    applicable_from_ay: "2022-23"
+    applicable_to_ay: null
+    basis: scheme_guideline
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: G-4-ii
+    title: "PM-USP Central Sector Scheme of Scholarship (CSSS) guidelines"
+    issuer: "Ministry of Education, Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/CSSS_GUIDLINES_07022024_updated.pdf"
+    locator: "Section 4(ii), regular degree course"
+    document_ay: null
+    applicable_from_ay: "2022-23"
+    applicable_to_ay: null
+    basis: scheme_guideline
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: G-4-iii
+    title: "PM-USP Central Sector Scheme of Scholarship (CSSS) guidelines"
+    issuer: "Ministry of Education, Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/CSSS_GUIDLINES_07022024_updated.pdf"
+    locator: "Section 4(iii), institute recognition"
+    document_ay: null
+    applicable_from_ay: "2022-23"
+    applicable_to_ay: null
+    basis: scheme_guideline
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: G-4-iv
+    title: "PM-USP Central Sector Scheme of Scholarship (CSSS) guidelines"
+    issuer: "Ministry of Education, Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/CSSS_GUIDLINES_07022024_updated.pdf"
+    locator: "Section 4(iv), other scholarships and fee benefits"
+    document_ay: null
+    applicable_from_ay: "2022-23"
+    applicable_to_ay: null
+    basis: scheme_guideline
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: G-4-v
+    title: "PM-USP Central Sector Scheme of Scholarship (CSSS) guidelines"
+    issuer: "Ministry of Education, Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/CSSS_GUIDLINES_07022024_updated.pdf"
+    locator: "Section 4(v), family income and fresh income certificate"
+    document_ay: null
+    applicable_from_ay: "2022-23"
+    applicable_to_ay: null
+    basis: scheme_guideline
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: G-6
+    title: "PM-USP Central Sector Scheme of Scholarship (CSSS) guidelines"
+    issuer: "Ministry of Education, Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/CSSS_GUIDLINES_07022024_updated.pdf"
+    locator: "Section 6, application and verification"
+    document_ay: null
+    applicable_from_ay: "2022-23"
+    applicable_to_ay: null
+    basis: scheme_guideline
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: G-8
+    title: "PM-USP Central Sector Scheme of Scholarship (CSSS) guidelines"
+    issuer: "Ministry of Education, Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/CSSS_GUIDLINES_07022024_updated.pdf"
+    locator: "Section 8, payment through Direct Benefit Transfer"
+    document_ay: null
+    applicable_from_ay: "2022-23"
+    applicable_to_ay: null
+    basis: scheme_guideline
+    checked_at: "2026-12-23T00:00:00Z"
+
+  - id: F-Q1
+    title: "PM-USP CSSS FAQ"
+    issuer: "Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/FAQ_DOHE_CSSS.pdf"
+    locator: "Q1, fresh pathway and other benefits"
+    document_ay: "2025-26"
+    applicable_from_ay: null
+    applicable_to_ay: "2025-26"
+    basis: prior_cycle_guidance
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: F-Q6-9
+    title: "PM-USP CSSS FAQ"
+    issuer: "Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/FAQ_DOHE_CSSS.pdf"
+    locator: "Q6-Q9, payment and Aadhaar seeding"
+    document_ay: "2025-26"
+    applicable_from_ay: null
+    applicable_to_ay: "2025-26"
+    basis: prior_cycle_guidance
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: F-Q10a
+    title: "PM-USP CSSS FAQ"
+    issuer: "Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/FAQ_DOHE_CSSS.pdf"
+    locator: "Q10(a), board percentile and fresh pathway"
+    document_ay: "2025-26"
+    applicable_from_ay: null
+    applicable_to_ay: "2025-26"
+    basis: prior_cycle_guidance
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: F-Q15a
+    title: "PM-USP CSSS FAQ"
+    issuer: "Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/FAQ_DOHE_CSSS.pdf"
+    locator: "Q15(a), application identity and roll number"
+    document_ay: "2025-26"
+    applicable_from_ay: null
+    applicable_to_ay: "2025-26"
+    basis: prior_cycle_guidance
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: F-Q15e-f
+    title: "PM-USP CSSS FAQ"
+    issuer: "Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/FAQ_DOHE_CSSS.pdf"
+    locator: "Q15(e)-(f), OTR demographics"
+    document_ay: "2025-26"
+    applicable_from_ay: null
+    applicable_to_ay: "2025-26"
+    basis: prior_cycle_guidance
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: F-Q18
+    title: "PM-USP CSSS FAQ"
+    issuer: "Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/FAQ_DOHE_CSSS.pdf"
+    locator: "Q18, institute status"
+    document_ay: "2025-26"
+    applicable_from_ay: null
+    applicable_to_ay: "2025-26"
+    basis: prior_cycle_guidance
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: F-Q19
+    title: "PM-USP CSSS FAQ"
+    issuer: "Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/FAQ_DOHE_CSSS.pdf"
+    locator: "Q19, fresh uploads and conditional certificates"
+    document_ay: "2025-26"
+    applicable_from_ay: null
+    applicable_to_ay: "2025-26"
+    basis: prior_cycle_guidance
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: F-Q24
+    title: "PM-USP CSSS FAQ"
+    issuer: "Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/FAQ_DOHE_CSSS.pdf"
+    locator: "Q24 and closing notes, application status and verification"
+    document_ay: "2025-26"
+    applicable_from_ay: null
+    applicable_to_ay: "2025-26"
+    basis: prior_cycle_guidance
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: F-Q28
+    title: "PM-USP CSSS FAQ"
+    issuer: "Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/FAQ_DOHE_CSSS.pdf"
+    locator: "Q28, withdrawal and other benefits"
+    document_ay: "2025-26"
+    applicable_from_ay: null
+    applicable_to_ay: "2025-26"
+    basis: prior_cycle_guidance
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: F-Q29
+    title: "PM-USP CSSS FAQ"
+    issuer: "Department of Higher Education"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/FAQ_DOHE_CSSS.pdf"
+    locator: "Q29, institute status"
+    document_ay: "2025-26"
+    applicable_from_ay: null
+    applicable_to_ay: "2025-26"
+    basis: prior_cycle_guidance
+    checked_at: "2026-12-23T00:00:00Z"
+
+  - id: N-SCHEME-LIST
+    title: "NSP AY 2026-27 scheme list: PM-USP CSSS (Merit Based Scheme)"
+    issuer: "National Scholarship Portal, Ministry of Education"
+    url: "https://scholarships.gov.in/All-Scholarships"
+    locator: "CSSS row: student application 31-12-2026; defective and institute verification 15-01-2027; DNO/SNO/MNO verification 31-01-2027"
+    document_ay: "2026-27"
+    applicable_from_ay: "2026-27"
+    applicable_to_ay: "2026-27"
+    basis: current_cycle_notice
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: N-ANNOUNCEMENTS
+    title: "NSP announcements for AY 2026-27"
+    issuer: "National Scholarship Portal, Ministry of Education"
+    url: "https://scholarships.gov.in/ViewMoreAnnouncement"
+    locator: "CSSS fresh and renewal announcements, student, institute (L1) and L2 dates"
+    document_ay: "2026-27"
+    applicable_from_ay: "2026-27"
+    applicable_to_ay: "2026-27"
+    basis: current_cycle_notice
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: N-UDID
+    title: "NSP announcement on UDID consent for students with disabilities"
+    issuer: "National Scholarship Portal, Ministry of Education"
+    url: "https://scholarships.gov.in/ViewMoreAnnouncement"
+    locator: "Announcement: provide UDID consent before submitting the NSP application"
+    document_ay: "2026-27"
+    applicable_from_ay: "2026-27"
+    applicable_to_ay: "2026-27"
+    basis: current_cycle_notice
+    checked_at: "2026-12-23T00:00:00Z"
+
+  - id: A-Q3
+    title: "General NSP application form FAQ"
+    issuer: "National Scholarship Portal"
+    url: "https://scholarships.gov.in/public/FAQ/NSP_FAQsORApplicationUsermanul_V2.2.pdf#page=2"
+    locator: "Q3, number of merit and welfare scheme applications"
+    document_ay: "2026-27"
+    applicable_from_ay: "2026-27"
+    applicable_to_ay: null
+    basis: current_cycle_notice
+    checked_at: "2026-12-23T00:00:00Z"
+
+  - id: I-AISHE
+    title: "AISHE institute code and status lookup"
+    issuer: "Ministry of Education"
+    url: "https://aishe.gov.in/aishe/aisheCode"
+    locator: "Institute code and status lookup"
+    document_ay: null
+    applicable_from_ay: null
+    applicable_to_ay: null
+    basis: operational_reference
+    checked_at: "2026-12-23T00:00:00Z"
+  - id: B-BASE
+    title: "NSP guidance for NPCI Bharat Aadhaar Seeding Enabler (BASE)"
+    issuer: "National Scholarship Portal / NPCI"
+    url: "https://scholarships.gov.in/public/schemeGuidelines/npci_base.pdf"
+    locator: "Aadhaar seeding self-check"
+    document_ay: null
+    applicable_from_ay: null
+    applicable_to_ay: null
+    basis: operational_reference
+    checked_at: "2026-12-23T00:00:00Z"
+
+schedule:
+  revision: "nsp-2026-12-23"
+  checked_at: "2026-12-23T00:00:00Z"
+  stages:
+    submission:
+      label: "Student application"
+      local_date: "2026-12-31"
+      timezone: "Asia/Kolkata"
+      source_id: "N-SCHEME-LIST"
+    defective_application:
+      label: "Defective application verification"
+      local_date: "2027-01-15"
+      timezone: "Asia/Kolkata"
+      source_id: "N-SCHEME-LIST"
+    institute_verification:
+      label: "Institute verification (L1)"
+      local_date: "2027-01-15"
+      timezone: "Asia/Kolkata"
+      source_id: "N-SCHEME-LIST"
+    state_l2_verification:
+      label: "DNO/SNO/MNO verification (L2)"
+      local_date: "2027-01-31"
+      timezone: "Asia/Kolkata"
+      source_id: "N-SCHEME-LIST"
+
+# Open policy stays conservative. R3 has no approved 2026-27 cohort or
+# exception matrix, so complete R3 answers still return manual_review.
+policies:
+  r3_approved_mapping: false
+  conditional_documents:
+    category_certificate:
+      general: "not_applicable"
+      obc: "required"
+      sc: "required"
+      st: "required"
+      ews: "manual_review"
+    disability_certificate:
+      "false": "not_applicable"
+      "true": "manual_review"

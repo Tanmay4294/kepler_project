@@ -9,6 +9,7 @@ const initial = {
   fields: [],
   drafts: {},
   findings: [],
+  report: null,
   checked: false,
   stale: false,
   notice: null,
@@ -21,7 +22,7 @@ function retainDrafts(drafts, fields) {
 
 function reducer(s, a) {
   if (a.sessionId && a.sessionId !== s.sessionId) return s;
-  const stale = s.findings.length > 0; // old findings no longer trustworthy
+  const stale = s.checked || s.findings.length > 0;
   switch (a.type) {
     case "SESSION":
       return { ...initial, sessionId: a.id, expiresAt: a.expiresAt };
@@ -38,7 +39,7 @@ function reducer(s, a) {
       const drafts = { ...s.drafts };
       if (a.value === undefined) delete drafts[a.id];
       else drafts[a.id] = a.value;
-      return { ...s, drafts };
+      return { ...s, drafts, stale: s.checked || s.findings.length > 0 };
     }
     case "REVIEW": {
       const drafts = { ...s.drafts };
@@ -46,7 +47,9 @@ function reducer(s, a) {
       return { ...s, stale, drafts, fields: s.fields.map((field) => field.id === a.field.id ? a.field : field) };
     }
     case "FINDINGS":
-      return { ...s, findings: a.findings, checked: true, stale: false };
+      return { ...s, findings: a.findings, report: a.report ?? s.report, checked: true, stale: false };
+    case "STALE":
+      return { ...s, stale: true };
     case "RESET":
       return { ...initial, notice: a.notice ?? null };
     default:

@@ -1,88 +1,203 @@
 # FormGuard
 
-FormGuard helps fresh applicants to the PM-USP Central Sector Scheme of Scholarship (CSSS) prepare an application. Applicants can save questionnaire answers, upload documents, and review extracted values against their source pages. Scholarship rule evaluation is planned. The real application shows a report availability message after document review.
+FormGuard helps fresh applicants to the PM-USP Central Sector Scheme of
+Scholarship (CSSS), academic year **2026–27**, check their application packet
+before they submit it. Applicants answer a short questionnaire, upload their
+documents, confirm the values read from those documents against the highlighted
+source page, and run the R1–R11 check. Every finding shows the rule, the
+evidence, the official source and the next step. When a value is wrong, the
+applicant can correct it with an attestation and run the check again.
 
 **One-line pitch:** Find the mistake before the scholarship officer does.
 
-FormGuard is not an official verification. The institute and state decide.
+FormGuard is **not an official verification**. The institute and state decide.
+All screenshots, documents and packets use fictional **SPECIMEN** data.
+
+## Status at a glance
+
+- Real-mode frontend wired to the FastAPI backend and the versioned rulepack.
+- R1–R11 implemented with five canonical statuses, evidence links, official
+  source citations, conservative manual-review fallbacks, revision tracking and
+  stale-result invalidation.
+- Measured on 23 December 2026: **106 backend tests passed** (3 OCR integration
+  tests skipped: Tesseract not installed), **12 frontend tests passed**, lint 0
+  errors, production build OK, **13/13 planted issues matched** on 10 synthetic
+  development packets with **0/2 clean packets** raising a false needs-attention
+  warning, and **13 real-API browser acceptance checks passed**.
+- Not yet done: public deployment, real OCR recognition in this environment,
+  usability sessions with real participants, and a held-out evaluation.
+
+Full results and commands: [docs/testing_evidence.md](docs/testing_evidence.md).
 
 ## Screenshots
 
-All screenshots use fictional SPECIMEN data in mock mode. There is no real applicant data.
+All screenshots are from the real-API browser acceptance run with fictional
+SPECIMEN documents.
 
 **Welcome**
 
-![Welcome screen](docs/screenshots/01-welcome.png)
+![Welcome screen](docs/assets/screenshots/01-welcome.png)
 
-**Questions**
+**Questionnaire (course and timing)**
 
-![Questions screen](docs/screenshots/02-questions.png)
+![Questionnaire screen](docs/assets/screenshots/02-questionnaire.png)
 
-**Upload**
+**Review extracted values against the page**
 
-![Upload screen with two documents added](docs/screenshots/03-upload.png)
+![Review screen with marksheet preview and extracted fields](docs/assets/screenshots/04-review.png)
 
-**Confirm with highlight**
+**Evidence: Meera Sen vs Mira Sen, highlighted on the marksheet**
 
-![Confirm screen with the father's name highlighted on the marksheet](docs/screenshots/04-confirm-highlight.png)
+![Evidence screen with highlighted name on the marksheet and official source](docs/assets/screenshots/06-evidence-mismatch.png)
 
-**Report**
+**Report after the attested correction and rerun**
 
-![Report screen with counts and one Needs attention result](docs/screenshots/05-report.png)
+![Report screen after correction](docs/assets/screenshots/08-report-after-correction.png)
 
-**Evidence**
+**OCR-unavailable document shown as a manual-review finding**
 
-![Evidence screen with compared values, highlighted region, next step and official source](docs/screenshots/06-evidence.png)
+![Report screen showing OCR unavailable handling](docs/assets/screenshots/10-ocr-report.png)
 
-**Report on mobile (375 px wide)**
+More screenshots (upload, report before correction, stale report, corrected
+evidence) are in `docs/assets/screenshots/`. A real 47-second silent screen
+recording of the Meera flow is
+[`docs/assets/demo/formguard-meera-demo.webm`](docs/assets/demo/formguard-meera-demo.webm).
 
-![Mobile report screen](docs/screenshots/07-mobile-report.png)
+## What it does
 
-## Document review
+1. **Questionnaire** — scope (fresh vs renewal, AY), course and timing, family
+   support (income, basis confirmation, other benefits, category, disability),
+   application identity (student name, father's name, roll number), and
+   Aadhaar/OTR declarations with explicit ISO dates of birth.
+2. **Documents** — upload the Class XII marksheet and family income certificate;
+   conditional category/disability slots appear when the answers claim them.
+   Files stay in a private session. Missing or unreadable documents can continue
+   to a report as findings.
+3. **Review** — extracted marksheet and income values are shown next to the
+   authenticated page preview with a highlight on the source region. The
+   applicant can confirm a candidate, enter an explicit correction **with an
+   attestation**, or enter a missing value manually.
+4. **Check** — `POST /sessions/{id}/check` runs R1–R11 on one consistent
+   snapshot and returns findings, evidence, sources, all five status counts,
+   the input revision, rulepack version and deadline revision.
+5. **Evidence and correction** — each finding opens to a page that shows the
+   compared values, highlights the original document location where one exists,
+   lists the official source(s) with year and locator, and explains what to do.
+6. **Stale results** — any change after a check (answers, upload, delete, field
+   review, selection, document review, another tab/API mutation, or crossing
+   `valid_until`) marks the report out of date until it is rerun.
 
-- View upload and extraction status, remove documents, and upload replacements. Missing documents can stay unresolved.
-- Review labeled marksheet and income certificate fields against authenticated previews. Applicants can select an extracted candidate, enter a correction, or fill a field with no candidates.
-- Ambiguous dates can be corrected with an explicit ISO date. Suggested income punctuation repairs require explicit confirmation or correction. OCR confidence is an engine estimate.
-- The separate fictional demo illustrates future report categories and evidence links.
+### The eleven rules
 
-## What it cannot check
+Full technical explanation with sources and edge cases:
+[docs/rule_engine_overview.md](docs/rule_engine_overview.md).
 
-- Whether the student is above the 80th percentile on the board's list.
-- Whether the institute is recognised with active AISHE status.
-- Whether the bank account is Aadhaar-seeded.
+| Rule | Check | Conservative behaviour |
+| --- | --- | --- |
+| R1 | Above 80th percentile in Class XII for board and stream | Always manual review; points to official list. Marks/percentage never pass. |
+| R2 | Regular degree course | Pass for declared regular; attention for distance/diploma; missing for unknown. |
+| R3 | Gap year / fresh pathway | Manual review while AY 2026–27 cohort mapping is unconfirmed; no date subtraction guess. |
+| R4 | Gross annual family income up to INR 4.5 lakh | Exact decimal compare; agreement and limit → pass; disagreement/excess → attention; missing/unattested basis → missing or manual. |
+| R5 | Other scholarship or fee benefit | Receiving covered benefit → attention; applied only/none → pass; unsure/other welfare → manual; conflicting inputs → missing. |
+| R6 | Institute recognition and AISHE status | Always manual review with official lookup guidance. |
+| R7 | Fresh document readiness | Marksheet + income certificate baseline; category/disability conditional; OCR unavailable/unreadable/missing handled distinctly. |
+| R8 | Application vs reviewed marksheet | Student name, father's name, roll number as separate findings; exact-ish name comparison and exact roll; no fuzzy pass. |
+| R9 | Aadhaar vs OTR declarations | Student/father names and DOB against reviewed marksheet date; ambiguous dates stay missing. |
+| R10 | Aadhaar-seeded bank account | Always manual review (payment readiness; NPCI BASE / bank). |
+| R11 | Student, defective, L1 and L2 deadlines | Four manual reminders using dated NSP AY 2026–27 schedule entries. |
 
-Applicants should verify these separately. FormGuard prepares the packet for an applicant to submit themselves.
+Statuses: `passed`, `needs_attention`, `manual_review`,
+`insufficient_information`, `not_applicable`. A missing input is a finding in a
+successful report, not an error.
 
-## Privacy and session controls
+### AY 2026–27 deadlines and the 30 vs 31 January question
 
-- Documents are read on the FormGuard server and are not sent to an AI service.
-- A visible **Delete session** button sits in the header on every screen while a session is open. On narrow screens it spans the header width.
-- Server sessions expire after 24 hours by default. Set `FORMGUARD_SESSION_TTL_SECONDS` to configure that lifetime. The browser also requests deletion after 15 minutes of inactivity.
-- Confirmed deletion or session expiry clears the browser’s answers, documents, tokens and previews. When an idle deletion cannot be confirmed, the browser still clears local data and reports that server deletion was unconfirmed.
-- Progress and credentials live in memory. Refreshing starts the browser flow over. Any prior server session follows the server expiry and cleanup settings.
+Rulepack schedule revision `nsp-2026-12-23`, checked 2026-12-23:
 
-## Project layout
+| Stage | Date (Asia/Kolkata) |
+| --- | --- |
+| Student application | 31 December 2026 |
+| Defective application and institute verification (L1) | 15 January 2027 |
+| DNO/SNO/MNO verification (L2) | 31 January 2027 |
+
+No official source for **30 January 2027** was found. The official NSP CSSS row
+shows **31 January 2027**, which is a Sunday. FormGuard keeps the sourced date,
+reports it only as a manual reminder, and does not claim the portal is open or
+closed. See
+[docs/scholarship_sources.md](docs/scholarship_sources.md#ay-202627-schedule-register-checked-2026-12-23).
+
+## Demo scenario: Meera Sen vs Mira Sen
+
+The fictional demo packet is in `samples/meera_sen/`:
+
+- Application answers say **Meera Sen** (roll `MS-000101`, father Rajesh Sen,
+  income INR 240000, DOB 2006-05-22).
+- `marksheet.pdf` prints **Mira Sen**; `income.pdf` prints Meera Sen.
+
+Real-backend result:
+
+1. After confirming extracted fields, R8 student name is `needs_attention`.
+   Counts: 10 passed, 1 needs attention, 8 manual review, 0 missing, 2 not
+   applicable.
+2. The evidence page highlights “Name: Mira Sen” on the marksheet and cites the
+   official FAQ Q15(a) with its prior-cycle AY label.
+3. The applicant saves an attested correction `Meera Sen`; the open report is
+   marked stale.
+4. Rerunning gives R8 `passed`: **11 passed, 0 needs attention, 8 manual review,
+   0 missing, 2 not applicable**. The original “Mira Sen” remains labelled as
+   the original extracted value in evidence.
+
+Reproduce it with the runner:
+
+```bash
+python tools/samples.py
+python tools/run_packets.py --api http://127.0.0.1:8000 --split demo --out results-demo
+```
+
+In the browser, start the app and enter the answers above, upload
+`samples/meera_sen/marksheet.pdf` and `income.pdf`, or use **Try fictional Meera
+Sen demo** on Welcome (which loads the answers and leaves upload/review/check to
+you).
+
+## Architecture
+
+![FormGuard architecture diagram](docs/assets/architecture.png)
+
+Source: [`docs/assets/architecture.svg`](docs/assets/architecture.svg). The
+React frontend runs on Vite, the FastAPI backend on `127.0.0.1:8000`, and the
+pure Python rule engine evaluates one snapshot per check. SQLite and uploaded
+files live under `.formguard/` locally. No external AI service is used.
 
 - `frontend/` — React + Vite app
   - `src/pages/` — Welcome, Questions, Upload, Confirm, Report, Evidence
-  - `src/components/` — authenticated preview and highlight box
-  - `src/api/` — authenticated client, mode selection, and fictional mock
-  - `src/lib/` — document category mapping, review adapters, and demo answers
-  - `src/state/session.jsx` — session state, stale marking, confirmations
-  - `src/styles/` — `tokens.css` palette and `app.css` layout
-- `backend/` — FastAPI sessions, uploads, OCR, field review, and previews
-- `tools/samples.py` — generates fictional SPECIMEN packets
-- `tools/mock_pages.py` — makes mock-mode page images for the Confirm screen
+  - `src/components/` — authenticated preview and highlight viewer
+  - `src/api/` — authenticated client, mock client, mode selection
+  - `src/lib/` — review adapters, status mapping, demo answers
+  - `src/state/session.jsx` — session state, stale marking, findings
+- `backend/` — FastAPI sessions, documents, extraction, field review,
+  selections, document reviews and rule evaluation
+  - `backend/rulepacks/` — versioned YAML rulepack
+  - `backend/app/rules/` — rulepack loader and R1–R11 engine
+  - `backend/tests/` — regression, concurrency, privacy and rule tests
 - `samples/packets/` — 10 development packets with `expected.json`
-- `eval/score.py` — scores results against expected findings
-- `eval/usability_record.md` — blank record for 5 usability tests
-- `docs/` — screenshots, demo script, post drafts, submission checklist
+- `samples/meera_sen/` — Meera Sen demo packet
+- `tools/samples.py` — generates fictional SPECIMEN packets
+- `tools/run_packets.py` — runs packets against the real API and validates reports
+- `tools/build_presentation.py` — builds the presentation from real screenshots
+- `eval/score.py` — scores results against expected check keys
+- `eval/usability_record.md` — blank record for 5 real usability tests (not run)
+- `docs/` — overview, API contract, sources, testing evidence, presentation,
+  demo script, posts, checklist, screenshots and assets
 
 ## Run locally
 
-Install Python 3.12, a current Node.js LTS release, and Tesseract 5 with English data for scanned files. PDFs with usable embedded text can be read without Tesseract. See the [OCR setup in the API contract](docs/api_contract.md#install-and-configure-tesseract).
+Install Python 3.12, a current Node.js LTS release, and (for scanned/image
+documents) Tesseract 5 with English data. PDFs with usable embedded text work
+without Tesseract. See the [OCR setup in the API contract](docs/api_contract.md#install-and-configure-tesseract).
+If Tesseract is not installed, image pages report `ocr_unavailable` and
+FormGuard keeps them as manual-review findings.
 
-From the repository root in PowerShell, set up and start the backend.
+From the repository root in PowerShell, set up and start the backend:
 
 ```powershell
 py -3.12 -m venv .venv
@@ -90,7 +205,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
-In a second PowerShell window, start the real frontend.
+In a second PowerShell window, start the real frontend:
 
 ```powershell
 Set-Location frontend
@@ -98,87 +213,122 @@ npm.cmd ci
 npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-Open `http://127.0.0.1:5173`. Set `VITE_API_URL` in `frontend/.env.local` for a different backend address. See [frontend setup](frontend/README.md) for the production build, tests, and explicit mock commands.
+Open `http://127.0.0.1:5173`. Set `VITE_API_URL` in `frontend/.env.local` for a
+different backend address. See [frontend/README.md](frontend/README.md) for the
+production build, tests and explicit mock commands. Mock mode (`npm.cmd run
+dev:mock`) remains for the fictional ASHA demo but is not used by the real
+acceptance flow.
 
-## API contract used by the frontend
-
-The browser uses the token returned by `POST /sessions` as a Bearer credential for protected routes. It saves answers under `{"answers": {...}}`, uploads multipart `category` and `file`, and submits individual field reviews. The document preview route returns a PNG. The browser divides source boxes by the matching page dimensions and displays the image using a temporary URL. For route schemas and error responses, see the [API contract](docs/api_contract.md).
-
-### Troubleshooting the real backend
-
-| Symptom | What to check |
-|---|---|
-| Every request fails in the browser | Check the API address, backend process and CORS preflight for the exact Vite origin. |
-| Upload returns 422 | Check the multipart `category` field and ensure a file was selected. |
-| Confirm has no fields or image | Inspect the fields response and the PNG request for the same document and page. |
-| Highlight is misplaced | Check page orientation, crop and normalized coordinates against the displayed PNG. |
-| Report says verification is unavailable | Document review is complete or can be continued. The rule engine is still pending. |
-| Delete reports a connection problem | Inspect authorization, the HTTP status and the empty 204 response. |
-| Evidence has no highlighted region | Inspect the finding value's document, page and optional box. An unknown location has no highlight. |
-
-## Make the sample packets
+## Tests and evaluation
 
 ```bash
-python -m pip install pymupdf reportlab pillow
+# Backend (from repository root)
+python -m pytest backend/tests -q -rs
+
+# Frontend (from frontend/)
+npm test
+npm run lint
+npm run build
+
+# Development packets against a running backend
 python tools/samples.py
+python tools/run_packets.py --api http://127.0.0.1:8000 --split all --out results
+python eval/score.py samples/packets results
 ```
 
-This generates the ten development packets (01–10) in `samples/packets/`. Each contains fictional SPECIMEN documents and an `expected.json` with API-ready answers and expected findings. The expected findings cover R4, R7 and R8.
+Measured on 2026-12-23:
 
-Packets 11–30 are generated into the ignored local folder `samples/held_out/`. All 30 packets were inspected during extraction development and are development and regression data. Use a newly created, independently reserved set for any future independent evaluation.
+- Backend: **106 passed, 3 skipped** (`test_ocr_integration.py`: Tesseract
+  executable unavailable).
+- Frontend: **12 passed**, lint 0 warnings/errors, build OK.
+- Development packets: **13/13 planted issues matched (100%)**, **0/2 clean
+  packets** with a false `needs_attention` warning; 0 contract problems across
+  all 10 packets and the Meera demo.
+- Browser acceptance: 13 checks passed with real backend + Chrome (manual
+  questionnaire to report, evidence highlight, attestation, correction, stale
+  invalidation from local and external changes, rerun, delete → 404, OCR
+  unavailable path).
+- **Not measured:** held-out packets (not present or inspected), real OCR
+  recognition (Tesseract missing), usability with real participants, public
+  deployment.
 
-Across both splits:
+The 10 packets are synthetic development/regression data, not an independent
+evaluation. `eval/score.py` uses `(rule_id, check_key)` expectations.
+The historical held-out folder `samples/held_out/` is gitignored and must stay
+untouched for a future reserved evaluation.
 
-- **10 clean, 15 with one issue, 5 with several issues.** Cases include clean, father name mismatch, missing income, missing marksheet, missing category certificate, blurry (unreadable) income or marksheet, and rotated clear photos.
+## Privacy and session controls
 
-Mock-mode page images for the Confirm screen are in `frontend/public/samples/` (`marksheet-1.png`, `income-1.png`). To rebuild them, run `python tools/mock_pages.py` (needs `pymupdf` and `reportlab`). They are used only when `VITE_USE_MOCK=1`.
+- Documents are read on the local FormGuard server and are **not sent to an AI
+  service**. Applicant values, tokens and document bytes are not logged.
+- Each session has an access token sent as a Bearer header; only its hash is
+  stored. A token cannot access another session. Previews require the token.
+- A visible **Delete session** button sits in the header on every screen while a
+  session is open. Deletion removes answers, documents, fields, reviews,
+  selections and files (`204`); later access returns `404`.
+- Server sessions expire after 24 hours by default (`FORMGUARD_SESSION_TTL_SECONDS`).
+  The browser requests deletion after 15 minutes of no activity.
+- Confirmed deletion, expiry or a 404 clears answers, documents, findings,
+  credentials and preview URLs from memory and shows a “Nothing was kept”
+  notice. Progress and credentials live in memory; refreshing starts over.
+- Reports/findings are generated on demand and never written to the database.
+  No persistent browser storage is used for reports or tokens.
 
-## Rulebook and sources
+## API contract and docs
 
-Status: draft from the project plan. The backend rulebook YAML and rule engine are owned by the teammate. Re-read the official guidelines and the official FAQ 2025-26 before release. Do not treat a drafted rule as final until it has a verified source.
-
-Sources: official guidelines (G, section) and official FAQ 2025-26 (F, question). Official FAQ: https://scholarships.gov.in/public/schemeGuidelines/FAQ_DOHE_CSSS.pdf
-
-| ID | Rule | Result if not met | Source |
-|---|---|---|---|
-| R1 | Above the 80th percentile in Class XII for the stream and board (not the same as 80% marks) | Check yourself: confirm on the board's list | G 4(i), F 10 |
-| R2 | Regular degree course; not distance, correspondence or diploma | Fix / not eligible | G 4(ii), F 1 |
-| R3 | No drop year after Class XII | Not eligible | F 1 |
-| R4 | Gross family income up to Rs 4.5 lakh a year | Not eligible | G 4(v) |
-| R5 | No other scholarship or fee reimbursement | Not eligible | G 4(iv), F 1 |
-| R6 | Institution recognised by the relevant regulator, with active AISHE status | Check yourself | G 4(iii), F 18 |
-| R7 | Fresh upload: Class XII marksheet and family income certificate; category and disability certificates if applicable | Fix: missing document | F 19 |
-| R8 | Own name, father's name and roll number match the marksheet exactly | Fix | F 15(a) |
-| R9 | Name, father's name and date of birth in registration match Aadhaar and the Class XII marksheet | Fix | F 15(e) |
-| R10 | Bank account is Aadhaar-seeded for payment | Check yourself on NPCI BASE | F 6-9 |
-| R11 | Application verified by institute and state before the cut-off | Reminder | F, closing notes |
-
-Name matching: ignore only letter case and extra spaces. Initials and spelling differences must never pass. A fuzzy match may only suggest "this may be a scanning misread, please look"; it must never make a mismatch pass.
-
-## Evaluation
-
-The frontend contract tests run with `npm.cmd test` from `frontend/`. Run the backend regression suite from the repository root with `.\.venv\Scripts\python.exe -m pytest backend/tests`.
-
-`tools/run_packets.py` uses the earlier prototype contract and expects a scholarship check endpoint. Update the runner once the rule engine is available before using it with `eval/score.py`. There are currently no measured rule-engine results.
-
-Usability tests: **not run yet.** Use `eval/usability_record.md` and record real times, completions, hesitations and misreads.
-
-## Demo and submission documents
-
-- 60-second demo script: `docs/demo_script.md`
-- Post drafts (LinkedIn and Instagram reel): `docs/submission_posts.md`
-- Submission checklist: `docs/submission_checklist.md`
-- Usability test record: `eval/usability_record.md`
+- [Rule engine overview](docs/rule_engine_overview.md) — R1–R11, statuses,
+  evidence, policies, schedule and invalidation.
+- [API contract](docs/api_contract.md) — all endpoints, check schema, headers,
+  selections, document reviews, errors and OCR setup.
+- [Rule engine specification](docs/rule_engine_spec.md) and
+  [test plan](docs/rule_engine_test_plan.md) — frozen baseline plus status note.
+- [Scholarship sources](docs/scholarship_sources.md) — official links, limits,
+  schedule register and 30 vs 31 January note.
+- [Testing evidence](docs/testing_evidence.md) — measured results and commands.
+- [Project summary, abstract and innovation](docs/project_summary.md).
+- [Presentation](docs/presentation/FormGuard_First_Orbit.pptx) — 12 slides with
+  speaker notes; rebuild with `python tools/build_presentation.py`.
+- [Demo script](docs/demo_script.md) — four-minute real-backend walkthrough.
+- [Submission posts](docs/submission_posts.md) — LinkedIn and Instagram drafts.
+- [Submission checklist](docs/submission_checklist.md) — deliverables and real
+  gaps.
 
 ## Known limitations and open gaps
 
-- **Scholarship verification.** The real frontend has no rule results until the backend implements verification. The separate demo can simulate a name mismatch using fictional values.
-- **Refresh loses the session.** State is in memory; a browser reload returns to Welcome.
-- **No PDF report export yet.**
-- **No public deployment yet.** The app has been tested locally at `http://127.0.0.1:5173`.
-- **English only.** Printed English documents and PDF/JPG/PNG; no Hindi UI, no handwriting support, no other schemes.
-- Structured field extraction currently covers marksheets and income certificates. Category and disability documents can be uploaded and previewed.
+- **OCR recognition is unverified in this environment.** Tesseract is not
+  installed, so the three OCR integration tests skip and image packets report
+  `ocr_unavailable` → R7 manual review. Install Tesseract, set `TESSERACT_CMD`,
+  and rerun the OCR tests and image packets before claiming OCR accuracy.
+- **Manual-review policies.** R3 (gap/fresh pathway) and EWS/disability
+  conditional uploads stay manual where AY 2026–27 policy is unconfirmed.
+  No official source was found for a 30 January 2027 deadline; see above.
+- **No public deployment.** The app is tested locally at
+  `http://127.0.0.1:5173`; complete a security and privacy review before
+  deploying.
+- **Refresh loses the session.** State is in memory; a reload returns to Welcome.
+- **English only**, printed English documents (PDF/JPG/PNG); structured
+  extraction covers marksheets and income certificates. Category/disability
+  files can be uploaded and previewed. No handwritten text support.
+- **No PDF report export.**
+- **Usability tests not run.** The template remains blank; do not invent
+  feedback.
+- **Demo video is silent WebM.** The included recording shows the real flow;
+  convert it if a platform requires MP4.
 
 ## Project summary (for the submission form)
 
-> FormGuard helps fresh applicants to the PM-USP Central Sector Scheme of Scholarship (CSSS) prepare their documents. It extracts labeled values, shows their locations on the source page, and lets applicants confirm or correct them. Scholarship rule verification is planned. The demo uses fictional SPECIMEN documents.
+> FormGuard is a pre-submission checker for fresh PM-USP CSSS scholarship
+> applications for AY 2026–27. A student answers a short questionnaire, uploads
+> a Class XII marksheet and family income certificate, and confirms every value
+> read from those documents against the highlighted source page. The backend
+> then runs eleven documented checks (R1–R11) using a versioned rulepack with
+> dated official sources and conservative manual-review outcomes where current
+> policy is unconfirmed. Each finding explains the issue, shows the rule and
+> source, and links back to the exact document location. When a value is wrong,
+> the applicant can correct it with an attestation, rerun the check, and see the
+> updated report. FormGuard is not an official verification; the institute and
+> state decide. The demo uses fictional SPECIMEN data. Measured on 10 synthetic
+> development packets, the engine matched 13 of 13 planted expectations with no
+> false needs-attention warning on the two clean packets.
+
+Character count: 976 (allowed 50–1200). Run `python tools/check_summary.py`.

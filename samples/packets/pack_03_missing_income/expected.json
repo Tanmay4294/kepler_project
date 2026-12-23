@@ -3,20 +3,34 @@
   "split": "development",
   "case": "missing_income",
   "answers": {
+    "application_track": "fresh",
+    "application_ay": "2026-27",
     "course": "regular",
     "gap_year": "no",
+    "first_year_admission": "yes",
+    "admission_ay": "2026-27",
+    "class_xii_completion_ay": "2026",
+    "board_session": "regular",
+    "board": "Fictional State Board",
+    "stream": "Science",
     "board_list": "yes",
-    "income": 410000,
-    "other_scholarship": "no",
+    "income": "410000",
+    "income_basis_confirmed": "yes",
+    "other_benefit_stage": "none",
     "category": "general",
     "has_disability": false,
+    "application_student_name": "MEERA SPECIMEN IYER",
+    "application_father_name": "KRISHNAN SPECIMEN IYER",
+    "application_roll_number": "SP-000305",
     "name_aadhaar": "MEERA SPECIMEN IYER",
     "father_aadhaar": "KRISHNAN SPECIMEN IYER",
-    "dob_aadhaar": "22-07-2005",
-    "roll_typed": "SP-000305"
+    "dob_aadhaar": "2005-07-22",
+    "name_otr": "MEERA SPECIMEN IYER",
+    "father_name_otr": "KRISHNAN SPECIMEN IYER",
+    "dob_otr": "2005-07-22"
   },
   "expected_findings": {
-    "R7": "FIX"
-  },
-  "expected_fields": {}
+    "R7:document_income_certificate": "needs_attention",
+    "R4:income": "insufficient_information"
+  }
 }

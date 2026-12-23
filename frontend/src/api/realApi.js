@@ -3,17 +3,18 @@ import { DOCUMENT_CATEGORIES } from "../lib/docs.js";
 const DEFAULT_API_URL = "http://127.0.0.1:8000";
 
 export class ApiError extends Error {
-  constructor(status, message, { sessionGone = false, validation = [] } = {}) {
+  constructor(status, message, { sessionGone = false, validation = [], code = null } = {}) {
     super(message);
     this.status = status;
     this.sessionGone = sessionGone;
     this.validation = validation;
+    this.code = code;
   }
 }
 
 export const isMockMode = (mode, flag) => mode === "mock" && flag === "1";
 
-function responseError(status, detail, sessionGone) {
+function responseError(status, detail, { sessionGone = false, code = null } = {}) {
   const validation = Array.isArray(detail) ? detail.filter((entry) => entry && typeof entry === "object")
     .map(({ loc, type }) => ({
       path: Array.isArray(loc) ? loc.map(String) : [],
@@ -22,13 +23,14 @@ function responseError(status, detail, sessionGone) {
   const known = typeof detail === "string" && detail.trim();
   let message = known ? detail : "The request could not be completed.";
   if (validation.length) message = "Some information was invalid. Check the values you entered.";
-  if (status >= 500) message = "FormGuard’s server is temporarily unavailable. Try again.";
-  return new ApiError(status, message, { sessionGone, validation });
+  if (status >= 500 && !known) message = "FormGuard’s server is temporarily unavailable. Try again.";
+  return new ApiError(status, message, { sessionGone, validation, code });
 }
 
 export function createRealApi(base = DEFAULT_API_URL, fetcher = globalThis.fetch) {
   const baseUrl = (base.trim() || DEFAULT_API_URL).replace(/\/+$/, "");
   let credential = null;
+  const revisions = new Map();
 
   async function request(path, { sessionId, body, method = "GET", signal, preview = false } = {}) {
     const headers = new Headers();
@@ -53,7 +55,9 @@ export function createRealApi(base = DEFAULT_API_URL, fetcher = globalThis.fetch
       throw new ApiError(0, "Could not reach FormGuard’s server. Check your connection and try again.");
     }
     if (!response.ok) {
-      const detail = (await response.json().catch(() => null))?.detail;
+      const errorBody = await response.json().catch(() => null);
+      const detail = errorBody?.detail;
+      const code = typeof errorBody?.code === "string" ? errorBody.code : null;
       const gone = Boolean(session && (
         response.status === 401 ||
         (response.status === 404 && detail === "Session not found")
@@ -61,7 +65,11 @@ export function createRealApi(base = DEFAULT_API_URL, fetcher = globalThis.fetch
       if (gone && credential === session) credential = null;
       const safeDetail = session && typeof detail === "string" && detail.includes(session.token)
         ? undefined : detail;
-      throw responseError(response.status, safeDetail, gone);
+      throw responseError(response.status, safeDetail, { sessionGone: gone, code });
+    }
+    if (sessionId) {
+      const revision = response.headers.get("X-FormGuard-Input-Revision");
+      if (revision != null && /^\d+$/.test(revision)) revisions.set(sessionId, Number(revision));
     }
     if (response.status === 204) return null;
     if (preview) {
@@ -84,16 +92,20 @@ export function createRealApi(base = DEFAULT_API_URL, fetcher = globalThis.fetch
 
   return {
     mode: "real",
-    verificationAvailable: false,
+    verificationAvailable: true,
+    revision(id) {
+      return revisions.get(id) ?? null;
+    },
     async createSession() {
       const { id, access_token: token, expires_at: expiresAt } = await request("/sessions", { method: "POST" }) ?? {};
       if (typeof id !== "string" || !id || typeof token !== "string" || !token) {
         throw new ApiError(502, "The server did not provide a usable session.");
       }
       credential = { id, token };
+      revisions.set(id, 0);
       return { id, expiresAt };
     },
-    getSession: (id) => protectedRequest(id),
+    getSession: (id, signal) => protectedRequest(id, "", { signal }),
     saveAnswers: (id, answers) => protectedRequest(id, "/answers", { method: "PUT", body: { answers } }),
     listDocuments: (id) => protectedRequest(id, "/documents"),
     getFields: (id, signal) => protectedRequest(id, "/fields", { signal }),
@@ -113,13 +125,20 @@ export function createRealApi(base = DEFAULT_API_URL, fetcher = globalThis.fetch
     async deleteSession(id) {
       const result = await protectedRequest(id, "", { method: "DELETE" });
       if (credential?.id === id) credential = null;
+      revisions.delete(id);
       return result;
     },
-    async check() {
-      throw new ApiError(501, "Scholarship verification is not yet available.");
+    async check(id) {
+      const result = await protectedRequest(id, "/check", { method: "POST" });
+      if (!result || !Array.isArray(result.findings) || !result.status_counts) {
+        throw new ApiError(502, "The server returned an unreadable check result. Try again.");
+      }
+      if (Number.isInteger(result.input_revision)) revisions.set(id, result.input_revision);
+      return result;
     },
     forgetSession(id) {
       if (credential?.id === id) credential = null;
+      revisions.delete(id);
     },
   };
 }

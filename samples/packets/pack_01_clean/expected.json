@@ -3,21 +3,39 @@
   "split": "development",
   "case": "clean",
   "answers": {
+    "application_track": "fresh",
+    "application_ay": "2026-27",
     "course": "regular",
     "gap_year": "no",
+    "first_year_admission": "yes",
+    "admission_ay": "2026-27",
+    "class_xii_completion_ay": "2026",
+    "board_session": "regular",
+    "board": "Fictional State Board",
+    "stream": "Science",
     "board_list": "yes",
-    "income": 320000,
-    "other_scholarship": "no",
+    "income": "320000",
+    "income_basis_confirmed": "yes",
+    "other_benefit_stage": "none",
     "category": "general",
     "has_disability": false,
+    "application_student_name": "ASHA SPECIMEN KUMARI",
+    "application_father_name": "RAMESH SPECIMEN KUMAR",
+    "application_roll_number": "SP-000123",
     "name_aadhaar": "ASHA SPECIMEN KUMARI",
     "father_aadhaar": "RAMESH SPECIMEN KUMAR",
-    "dob_aadhaar": "01-01-2006",
-    "roll_typed": "SP-000123"
+    "dob_aadhaar": "2006-01-01",
+    "name_otr": "ASHA SPECIMEN KUMARI",
+    "father_name_otr": "RAMESH SPECIMEN KUMAR",
+    "dob_otr": "2006-01-01"
   },
   "expected_findings": {
-    "R7": "PASS",
-    "R8": "PASS"
-  },
-  "expected_fields": {}
+    "R7:document_marksheet": "passed",
+    "R7:document_income_certificate": "passed",
+    "R8:student_name": "passed",
+    "R8:father_name": "passed",
+    "R8:roll_number": "passed",
+    "R4:income": "passed",
+    "R9:date_of_birth": "passed"
+  }
 }

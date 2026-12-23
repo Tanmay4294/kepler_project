@@ -1,0 +1,51 @@
+{
+  "id": "meera_sen",
+  "split": "demo",
+  "case": "meera_sen_marksheet_name_typo",
+  "answers": {
+    "application_track": "fresh",
+    "application_ay": "2026-27",
+    "course": "regular",
+    "gap_year": "no",
+    "first_year_admission": "yes",
+    "admission_ay": "2026-27",
+    "class_xii_completion_ay": "2026",
+    "board_session": "regular",
+    "board": "Fictional State Board",
+    "stream": "Science",
+    "board_list": "yes",
+    "income": "240000",
+    "income_basis_confirmed": "yes",
+    "other_benefit_stage": "none",
+    "category": "general",
+    "has_disability": false,
+    "application_student_name": "Meera Sen",
+    "application_father_name": "Rajesh Sen",
+    "application_roll_number": "MS-000101",
+    "name_aadhaar": "Meera Sen",
+    "father_aadhaar": "Rajesh Sen",
+    "dob_aadhaar": "2006-05-22",
+    "name_otr": "Meera Sen",
+    "father_name_otr": "Rajesh Sen",
+    "dob_otr": "2006-05-22"
+  },
+  "expected_findings": {
+    "R8:student_name": "needs_attention",
+    "R8:father_name": "passed",
+    "R8:roll_number": "passed",
+    "R4:income": "passed",
+    "R7:document_marksheet": "passed",
+    "R7:document_income_certificate": "passed",
+    "R9:date_of_birth": "passed"
+  },
+  "correction": {
+    "category": "marksheet",
+    "key": "student_name",
+    "action": "correct",
+    "value": "Meera Sen",
+    "transcription_attested": true
+  },
+  "expected_after_correction": {
+    "R8:student_name": "passed"
+  }
+}

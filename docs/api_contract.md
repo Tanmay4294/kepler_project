@@ -220,11 +220,14 @@ For the correction example, the field status becomes `corrected` and its `review
   "action": "correct",
   "candidate_index": 0,
   "value": "125000",
-  "normalized_value": "125000"
+  "normalized_value": "125000",
+  "transcription_attested": false
 }
 ```
 
 `review.value` holds the applicant's input for corrections and manual entries. It is `null` for confirmations, where `candidate_index` identifies the original candidate. An unnormalizable candidate requires an explicit correction. Invalid actions, out-of-range indices, and values that cannot be normalized return `422`.
+
+For `correct`, send `"transcription_attested": true` only after the applicant confirms that they read the replacement value from the highlighted place on the page. A document-backed rule can use an attested correction linked to a real candidate; an unattested correction or a manual value cannot support a pass. Confirm and correction actions are available only on fields with candidates; `manual` is for fields with no candidates.
 
 ### GET /sessions/{session_id}/answers
 
@@ -232,7 +235,7 @@ Send the session Bearer header with no request body. The `200 OK` response conta
 
 ### PUT /sessions/{session_id}/answers
 
-Send the session Bearer header and an `answers` JSON object. The `200 OK` response returns the saved object. Each PUT replaces the whole answer set. Send an empty object as `answers` to clear it. The backend accepts up to 50 question keys, each starting with a lowercase letter and containing up to 64 lowercase letters, digits, or underscores. Values may be booleans, finite numbers, strings of up to 500 characters, or `null`. Example question keys below illustrate the storage contract. The endpoint applies no scholarship eligibility rules.
+Send the session Bearer header and an `answers` JSON object. The `200 OK` response returns the saved object. Each PUT replaces the whole answer set. Send an empty object as `answers` to clear it. The backend accepts up to 80 question keys, each starting with a lowercase letter and containing up to 64 lowercase letters, digits, or underscores. Values may be booleans, finite numbers, strings of up to 500 characters, or `null`. Example question keys below illustrate the storage contract. The endpoint applies no scholarship eligibility rules; the check endpoint applies the rulepack.
 
 ```json
 {
@@ -316,6 +319,46 @@ Endpoint errors contain a string `detail` field, for example `{"detail":"Session
 | `422 Unprocessable Content` | Invalid path UUID, missing file field, missing or unsupported category, invalid review action or value, or invalid questionnaire payload. |
 | `503 Service Unavailable` | Local storage is temporarily unavailable. Session deletion can return this status after access is revoked and files are queued for cleanup. |
 
-## Planned endpoints
+## Verification, selections and document reviews (implemented)
 
-Rule evaluation and evidence-backed findings are planned for a future phase.
+All routes below require the session Bearer header and use the same `401`/`404` session error semantics. They bump the session `input_revision` on real changes. `GET /sessions/{session_id}` and every mutating response include `X-FormGuard-Input-Revision`.
+
+### POST /sessions/{session_id}/check
+
+Send no request body. The server reads one consistent snapshot of the saved answers, documents, fields, reviews, selections and document reviews; pins the rulepack version and deadline revision; and evaluates R1–R11. Response is `200 OK` with `Cache-Control: no-store` and the full CheckResponse schema in [rule_engine_spec.md](rule_engine_spec.md): `schema_version`, `session_id`, `verification_id`, `verified_at`, `input_revision`, `rulepack`, `deadline_revision`, `valid_until`, `sources`, `findings`, and `status_counts` (all five canonical statuses, counted by finding). Findings contain `id`, `rule_id`, `check_key`, `status`, `reason_code`, `title`, `message`, `next_step`, `source_ids` and `evidence`; there is no official eligibility field. The server generates findings on demand and does not write report payloads or history to the database, files or logs.
+
+Headers on a successful check:
+
+- `X-FormGuard-Input-Revision` — session revision evaluated.
+- `X-FormGuard-Rulepack-Version` — version string from the YAML rulepack.
+- `X-FormGuard-Deadline-Revision` — schedule revision (for example `nsp-2026-12-23`) when configured.
+
+Errors:
+
+- `409 Conflict` with `{"detail": "...", "code": "verification_inputs_changed"}` when the session changes during evaluation. Run the check again.
+- `503 Service Unavailable` with `{"detail": "...", "code": "rulepack_unavailable"}` when no supported rulepack is loaded. The server never falls back to mock findings.
+- `401`, `404` and `422` as for other session routes.
+
+A missing rule input is a finding inside a successful report, not an HTTP error. See [rule_engine_overview.md](rule_engine_overview.md) for the rules, canonical statuses, evidence kinds and policy fallbacks.
+
+### GET /sessions/{session_id}/selections and PUT /sessions/{session_id}/selections/{category}
+
+Use these routes when more than one document of the same category is uploaded. `GET` returns `[{"category": "marksheet", "document_id": "<uuid>"}]`. `PUT` takes `{"document_id": "<uuid>"}` and selects that document for the category. A wrong-category, deleted or foreign document is rejected without storing the selection. Deleting a selected document clears its selection. The check returns `manual_review` (competing documents) until a selection exists; it does not pick the newest upload.
+
+### GET /sessions/{session_id}/document-reviews and PUT /sessions/{session_id}/documents/{document_id}/review
+
+A document review records the applicant's own confirmation of document identity and legibility, separately from extraction status. `PUT` takes `{"type_confirmed": true | false | null, "legibility": "readable" | "unreadable" | "unknown"}`. R7 uses this evidence: applicant-marked unreadable → `needs_attention`; type not confirmed → `manual_review`; readable + type confirmed → `passed`; otherwise extraction status decides. `GET /document-reviews` returns the stored records.
+
+### Schedules, sources and privacy
+
+The rulepack source of truth is `backend/rulepacks/pm-usp-csss-2026-27.yaml`. It contains source records with issuer, official HTTPS URL, locator, document AY and basis, the schedule (with `revision` and `checked_at`), the income limit and conservative policy mappings. AY 2026–27 dates and the 30 vs 31 January question are documented in [scholarship_sources.md](scholarship_sources.md) and [rule_engine_overview.md](rule_engine_overview.md).
+
+Default CORS allows `http://localhost:5173` and `http://127.0.0.1:5173` and exposes `X-FormGuard-Input-Revision`, `X-FormGuard-Rulepack-Version` and `X-FormGuard-Deadline-Revision`. Applicant values, Bearer tokens, document bytes and credentials never enter findings, logs or public URLs. Report results are generated on demand; no report history is persisted. Deleting a session removes its answers, documents, fields, reviews, selections and files.
+
+## Related documents
+
+- [Rule engine overview](rule_engine_overview.md) — rules, statuses, evidence and policy fallbacks.
+- [Rule engine specification](rule_engine_spec.md) — frozen schema baseline.
+- [Rule engine test plan](rule_engine_test_plan.md) — case matrix.
+- [Scholarship sources](scholarship_sources.md) — official links and schedule register.
+- [Testing evidence](testing_evidence.md) — measured results.

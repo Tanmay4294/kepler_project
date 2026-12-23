@@ -1,12 +1,40 @@
 import { useEffect, useRef, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/api.js";
 import { goExpired, isSessionGone } from "../lib/session.js";
 import { useSession } from "../state/sessionContext.js";
 
 const STEPS = [
   {
-    title: "Your course",
+    title: "Application scope",
+    intro: "This rulepack checks fresh applications for academic year 2026-27 only. Change these answers if they do not match your application.",
+    questions: [
+      {
+        key: "application_track",
+        label: "Application track",
+        type: "select",
+        options: [
+          { value: "fresh", label: "Fresh application" },
+          { value: "renewal", label: "Renewal application" },
+          { value: "unsure", label: "Not sure" },
+        ],
+        help: "FormGuard checks fresh applications only. A renewal is outside this rulepack.",
+      },
+      {
+        key: "application_ay",
+        label: "Academic year",
+        type: "select",
+        options: [
+          { value: "2026-27", label: "2026-27" },
+          { value: "other", label: "Another academic year" },
+          { value: "unsure", label: "Not sure" },
+        ],
+        help: "The rulepack and deadline register apply to AY 2026-27.",
+      },
+    ],
+  },
+  {
+    title: "Your course and timing",
     intro: "Answer these questions about your current course and Class XII.",
     questions: [
       {
@@ -22,6 +50,17 @@ const STEPS = [
         help: "Choose the option that matches your current admission.",
       },
       {
+        key: "first_year_admission",
+        label: "Is this your first year of the current course?",
+        type: "radio",
+        options: [
+          { value: "yes", label: "Yes" },
+          { value: "no", label: "No" },
+          { value: "unsure", label: "Not sure" },
+        ],
+        help: "The fresh pathway generally applies to the first year of a regular degree.",
+      },
+      {
         key: "gap_year",
         label: "Did you take a gap year after Class XII?",
         type: "radio",
@@ -30,6 +69,32 @@ const STEPS = [
           { value: "yes", label: "Yes" },
         ],
         help: "A gap year means a break after Class XII before you started your current course.",
+      },
+      {
+        key: "admission_ay",
+        label: "Academic year you started the current course",
+        type: "text",
+        placeholder: "For example: 2026-27",
+        help: "Use the format YYYY-YY.",
+      },
+      {
+        key: "class_xii_completion_ay",
+        label: "Year you completed Class XII",
+        type: "text",
+        placeholder: "For example: 2026",
+        help: "Enter the four-digit year printed on your Class XII result.",
+      },
+      {
+        key: "board_session",
+        label: "Which board session did you complete Class XII in?",
+        type: "select",
+        options: [
+          { value: "regular", label: "Regular annual session" },
+          { value: "compartment", label: "Compartment or supplementary session" },
+          { value: "unusual", label: "Another unusual session" },
+          { value: "unsure", label: "Not sure" },
+        ],
+        help: "Choose Other or Not sure if your board calendar was unusual. FormGuard does not infer a gap from dates.",
       },
       {
         key: "board_list",
@@ -43,6 +108,22 @@ const STEPS = [
         ],
         help: "The 80th percentile is not the same as 80% marks. Check your board's official list. Choose 'Not sure' if you do not know.",
       },
+      {
+        key: "board",
+        label: "Board name (optional)",
+        type: "text",
+        placeholder: "For example: Fictional State Board",
+        optional: true,
+        help: "This only helps the official list lookup. FormGuard cannot confirm the list.",
+      },
+      {
+        key: "stream",
+        label: "Stream (optional)",
+        type: "text",
+        placeholder: "For example: Science",
+        optional: true,
+        help: "This only helps the official list lookup.",
+      },
     ],
   },
   {
@@ -51,20 +132,45 @@ const STEPS = [
     questions: [
       {
         key: "income",
-        label: "Gross annual family income (Rs)",
-        type: "number",
+        label: "Gross annual family income (INR)",
+        type: "decimal",
         placeholder: "For example: 320000",
-        help: "The total income of your family for one year, before tax, in rupees.",
+        help: "The total income of your family for one year, before tax, in rupees. Use digits and up to two decimals.",
       },
       {
-        key: "other_scholarship",
-        label: "Do you receive any other scholarship or fee reimbursement?",
+        key: "income_basis_confirmed",
+        label: "Is your income certificate for your family and does it show gross annual family income?",
         type: "radio",
         options: [
-          { value: "no", label: "No" },
           { value: "yes", label: "Yes" },
+          { value: "unknown", label: "Not sure" },
         ],
-        help: "Include scholarships from state, central or private schemes.",
+        help: "Monthly or net-only amounts are not converted. If you are not sure, choose Not sure; the check will ask for manual verification.",
+      },
+      {
+        key: "other_benefit_stage",
+        label: "Do you receive or apply for another scholarship or fee benefit?",
+        type: "radio",
+        options: [
+          { value: "none", label: "No" },
+          { value: "applied_only", label: "I applied only; I do not receive one" },
+          { value: "receiving", label: "I receive one" },
+          { value: "unsure", label: "Not sure" },
+        ],
+        help: "Applying for a benefit is not the same as receiving it. Fee waivers and reimbursements count as benefits.",
+      },
+      {
+        key: "received_benefit_type",
+        label: "Which benefit do you receive?",
+        type: "select",
+        showIf: (answers) => answers.other_benefit_stage === "receiving",
+        options: [
+          { value: "merit_or_state_scholarship", label: "Merit or state scholarship" },
+          { value: "fee_waiver_or_reimbursement", label: "Fee waiver or reimbursement" },
+          { value: "other_welfare", label: "Other welfare benefit" },
+          { value: "mixed_or_unsure", label: "Mixed or not sure" },
+        ],
+        help: "If you receive several benefits and any is a scholarship or fee benefit, choose that category.",
       },
       {
         key: "category",
@@ -87,13 +193,40 @@ const STEPS = [
           { value: false, label: "No" },
           { value: true, label: "Yes" },
         ],
-        help: "Choose Yes if you have a valid disability certificate.",
+        help: "Choose Yes if you have a valid disability certificate. UDID consent on NSP is a separate step.",
+      },
+    ],
+  },
+  {
+    title: "Application identity",
+    intro: "Type the details you will use in your NSP application. FormGuard compares these with your Class XII marksheet (R8).",
+    questions: [
+      {
+        key: "application_student_name",
+        label: "Your name as you will apply",
+        type: "text",
+        placeholder: "Full name",
+        help: "Type the name exactly as you intend to submit it. FormGuard ignores letter case and extra spaces only.",
+      },
+      {
+        key: "application_father_name",
+        label: "Father's name as you will apply",
+        type: "text",
+        placeholder: "Full name",
+        help: "Type the name exactly as you intend to submit it.",
+      },
+      {
+        key: "application_roll_number",
+        label: "Class XII roll number as you will apply",
+        type: "text",
+        placeholder: "For example: SP-000123",
+        help: "Type the roll number exactly as printed on your Class XII marksheet.",
       },
     ],
   },
   {
     title: "Identity details",
-    intro: "Type the details exactly as printed on your Aadhaar and marksheet.",
+    intro: "Enter the details from your Aadhaar and OTR. Do not enter Aadhaar numbers or OTR numbers. FormGuard compares only the names and dates of birth (R9).",
     questions: [
       {
         key: "name_aadhaar",
@@ -107,21 +240,33 @@ const STEPS = [
         label: "Father's name as on Aadhaar",
         type: "text",
         placeholder: "Full name",
-        help: "Type your father's name exactly as printed on your Aadhaar.",
+        help: "Type your father's name exactly as printed on his Aadhaar.",
       },
       {
         key: "dob_aadhaar",
         label: "Date of birth as on Aadhaar",
-        type: "text",
-        placeholder: "DD-MM-YYYY",
-        help: "Use DD-MM-YYYY format. For example: 01-01-2006.",
+        type: "date",
+        help: "Choose the date. Use the format YYYY-MM-DD.",
       },
       {
-        key: "roll_typed",
-        label: "Class XII roll number",
+        key: "name_otr",
+        label: "Your name in OTR",
         type: "text",
-        placeholder: "For example: SP-000123",
-        help: "Type your roll number exactly as printed on your Class XII marksheet.",
+        placeholder: "Full name",
+        help: "Type the name recorded in your One Time Registration (OTR) on NSP.",
+      },
+      {
+        key: "father_name_otr",
+        label: "Father's name in OTR",
+        type: "text",
+        placeholder: "Full name",
+        help: "Type the father's name recorded in your OTR.",
+      },
+      {
+        key: "dob_otr",
+        label: "Date of birth in OTR",
+        type: "date",
+        help: "Choose the date. Use the format YYYY-MM-DD.",
       },
     ],
   },
@@ -131,6 +276,10 @@ function isEmpty(value) {
   return value === undefined || value === null || value === "";
 }
 
+function isShown(q, answers) {
+  return !q.showIf || q.showIf(answers);
+}
+
 function validateQuestion(q, value) {
   if (q.type === "radioBool") {
     return value === true || value === false
@@ -138,12 +287,32 @@ function validateQuestion(q, value) {
       : "Please choose Yes or No.";
   }
   if (isEmpty(value)) {
+    if (q.optional) return null;
     return q.type === "select" || q.type === "radio"
       ? "Please choose an option."
       : "Please enter a value.";
   }
   if (q.type === "number" && !/^\d+$/.test(String(value).trim())) {
     return "Enter digits only. For example: 320000.";
+  }
+  if (q.type === "decimal" && !/^\d+(\.\d{1,2})?$/.test(String(value).trim())) {
+    return "Use digits with up to two decimals. For example: 320000 or 320000.50.";
+  }
+  if (q.type === "date") {
+    const text = String(value).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+      return "Use the format YYYY-MM-DD. For example: 2006-05-12.";
+    }
+    const parsed = new Date(`${text}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== text) {
+      return "Enter a real calendar date in YYYY-MM-DD format.";
+    }
+  }
+  if (q.key === "admission_ay" && !/^\d{4}-\d{2}$/.test(String(value).trim())) {
+    return "Use the academic year format YYYY-YY. For example: 2026-27.";
+  }
+  if (q.key === "class_xii_completion_ay" && !/^\d{4}$/.test(String(value).trim())) {
+    return "Enter the four-digit year. For example: 2026.";
   }
   return null;
 }
@@ -152,10 +321,16 @@ function cleanAnswers(answers) {
   const out = {};
   for (const step of STEPS) {
     for (const q of step.questions) {
+      if (!isShown(q, answers)) continue;
       const value = answers[q.key];
-      if (q.type === "number") out[q.key] = Number(String(value).trim());
-      else if (q.type === "text") out[q.key] = String(value ?? "").trim();
-      else out[q.key] = value;
+      if (isEmpty(value) && q.optional) continue;
+      if (q.type === "text" || q.type === "decimal" || q.type === "date") {
+        out[q.key] = String(value ?? "").trim();
+      } else if (q.type === "number") {
+        out[q.key] = Number(String(value).trim());
+      } else {
+        out[q.key] = value;
+      }
     }
   }
   return out;
@@ -164,8 +339,13 @@ function cleanAnswers(answers) {
 export default function Questions() {
   const { state, dispatch } = useSession();
   const navigate = useNavigate();
-  const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState(() => ({ ...state.answers }));
+  const location = useLocation();
+  const requestedStep = Number.isInteger(location.state?.step)
+    ? Math.min(Math.max(location.state.step, 0), STEPS.length - 1) : 0;
+  const [step, setStep] = useState(requestedStep);
+  const [answers, setAnswers] = useState(() => ({
+    application_track: "fresh", application_ay: "2026-27", ...state.answers,
+  }));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
@@ -189,6 +369,7 @@ export default function Questions() {
     event.preventDefault();
     const stepErrors = {};
     for (const q of current.questions) {
+      if (!isShown(q, answers)) continue;
       const message = validateQuestion(q, answers[q.key]);
       if (message) stepErrors[q.key] = message;
     }
@@ -248,9 +429,12 @@ export default function Questions() {
 
         <h1 ref={heading} tabIndex={-1}>{current.title}</h1>
         <p className="lead">{current.intro}</p>
+        {state.checked && (
+          <p className="notice">Changing an answer marks the last report out of date. Run the check again to refresh it.</p>
+        )}
 
         <form className="form" onSubmit={handleSubmit} noValidate inert={saving}>
-          {current.questions.map((q) => {
+          {current.questions.filter((q) => isShown(q, answers)).map((q) => {
             const error = errors[q.key];
             const describedBy = `help-${q.key}${error ? ` err-${q.key}` : ""}`;
             const errorText = error && (
@@ -295,7 +479,7 @@ export default function Questions() {
                 key={q.key}
                 className={error ? "field has-error" : "field"}
               >
-                <label htmlFor={`q-${q.key}`}>{q.label}</label>
+                <label htmlFor={`q-${q.key}`}>{q.label}{q.optional ? "" : " *"}</label>
                 <p className="help" id={`help-${q.key}`}>
                   {q.help}
                 </p>
@@ -319,8 +503,8 @@ export default function Questions() {
                 ) : (
                   <input
                     id={`q-${q.key}`}
-                    type="text"
-                    inputMode={q.type === "number" ? "numeric" : undefined}
+                    type={q.type === "date" ? "date" : "text"}
+                    inputMode={q.type === "number" || q.type === "decimal" ? "decimal" : undefined}
                     value={answers[q.key] ?? ""}
                     placeholder={q.placeholder}
                     onChange={(e) => setAnswer(q.key, e.target.value)}

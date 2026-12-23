@@ -3,6 +3,11 @@
 Run each person through the app with no help. Record real results only,
 including failures. Do not write names, phone numbers, or document numbers.
 
+**Status (2026-12-23): no usability sessions have been run yet.** This file is a
+blank template. Do not publish completion counts or timings until real sessions
+are recorded here. Use the real backend and fictional SPECIMEN data (Meera Sen
+or the development packets).
+
 Date:
 Facilitator:
 Build tested (commit / date):
@@ -27,10 +32,10 @@ Repeat this block for participants 1 to 5.
 
 | Task | Time | Finished? | Where they hesitated | What they misread |
 |---|---|---|---|---|
-| 1. Start the demo and read the report | | | | |
-| 2. Find why the father's name warning appeared (did they find the highlight?) | | | | |
-| 3. Correct a value and rerun | | | | |
-| 4. Delete the session (did they find the button?) | | | | |
+| 1. Enter the fictional answers, upload the two files, review fields and run the check | | | | |
+| 2. Find why the R8 student-name warning appeared (did they find the highlighted “Mira Sen”?) | | | | |
+| 3. Save an attested correction and rerun until the warning clears | | | | |
+| 4. Delete the session (did they find the button and notice?) | | | | |
 
 Notes:
 
@@ -42,10 +47,10 @@ Notes:
 
 | Task | Time | Finished? | Where they hesitated | What they misread |
 |---|---|---|---|---|
-| 1. Start the demo and read the report | | | | |
-| 2. Find why the father's name warning appeared (did they find the highlight?) | | | | |
-| 3. Correct a value and rerun | | | | |
-| 4. Delete the session (did they find the button?) | | | | |
+| 1. Enter the fictional answers, upload the two files, review fields and run the check | | | | |
+| 2. Find why the R8 student-name warning appeared (did they find the highlighted “Mira Sen”?) | | | | |
+| 3. Save an attested correction and rerun until the warning clears | | | | |
+| 4. Delete the session (did they find the button and notice?) | | | | |
 
 Notes:
 
@@ -57,10 +62,10 @@ Notes:
 
 | Task | Time | Finished? | Where they hesitated | What they misread |
 |---|---|---|---|---|
-| 1. Start the demo and read the report | | | | |
-| 2. Find why the father's name warning appeared (did they find the highlight?) | | | | |
-| 3. Correct a value and rerun | | | | |
-| 4. Delete the session (did they find the button?) | | | | |
+| 1. Enter the fictional answers, upload the two files, review fields and run the check | | | | |
+| 2. Find why the R8 student-name warning appeared (did they find the highlighted “Mira Sen”?) | | | | |
+| 3. Save an attested correction and rerun until the warning clears | | | | |
+| 4. Delete the session (did they find the button and notice?) | | | | |
 
 Notes:
 
@@ -72,10 +77,10 @@ Notes:
 
 | Task | Time | Finished? | Where they hesitated | What they misread |
 |---|---|---|---|---|
-| 1. Start the demo and read the report | | | | |
-| 2. Find why the father's name warning appeared (did they find the highlight?) | | | | |
-| 3. Correct a value and rerun | | | | |
-| 4. Delete the session (did they find the button?) | | | | |
+| 1. Enter the fictional answers, upload the two files, review fields and run the check | | | | |
+| 2. Find why the R8 student-name warning appeared (did they find the highlighted “Mira Sen”?) | | | | |
+| 3. Save an attested correction and rerun until the warning clears | | | | |
+| 4. Delete the session (did they find the button and notice?) | | | | |
 
 Notes:
 
@@ -87,9 +92,9 @@ Notes:
 
 | Task | Time | Finished? | Where they hesitated | What they misread |
 |---|---|---|---|---|
-| 1. Start the demo and read the report | | | | |
-| 2. Find why the father's name warning appeared (did they find the highlight?) | | | | |
-| 3. Correct a value and rerun | | | | |
-| 4. Delete the session (did they find the button?) | | | | |
+| 1. Enter the fictional answers, upload the two files, review fields and run the check | | | | |
+| 2. Find why the R8 student-name warning appeared (did they find the highlighted “Mira Sen”?) | | | | |
+| 3. Save an attested correction and rerun until the warning clears | | | | |
+| 4. Delete the session (did they find the button and notice?) | | | | |
 
 Notes:

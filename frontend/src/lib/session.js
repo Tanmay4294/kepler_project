@@ -1,7 +1,7 @@
 import { api, ApiError } from "../api/api.js";
 
 export const SESSION_EXPIRED_NOTICE =
-  "This session is no longer available. FormGuard cleared it from this browser.";
+  "Your session expired. Nothing was kept. Start again.";
 
 export function isSessionGone(err) {
   return err instanceof ApiError && err.sessionGone;

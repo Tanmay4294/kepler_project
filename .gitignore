@@ -29,6 +29,8 @@ dist-ssr/
 uploads/
 test-private/
 /samples/held_out/
+/results/
+/results-demo/
 
 # Temporary files and logs
 tmp/

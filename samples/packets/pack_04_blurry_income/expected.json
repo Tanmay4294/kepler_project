@@ -3,20 +3,34 @@
   "split": "development",
   "case": "unreadable_income",
   "answers": {
+    "application_track": "fresh",
+    "application_ay": "2026-27",
     "course": "regular",
     "gap_year": "no",
+    "first_year_admission": "yes",
+    "admission_ay": "2026-27",
+    "class_xii_completion_ay": "2026",
+    "board_session": "regular",
+    "board": "Fictional State Board",
+    "stream": "Science",
     "board_list": "yes",
-    "income": 190000,
-    "other_scholarship": "no",
+    "income": "190000",
+    "income_basis_confirmed": "yes",
+    "other_benefit_stage": "none",
     "category": "general",
     "has_disability": false,
+    "application_student_name": "ARJUN SPECIMEN DESHMUKH",
+    "application_father_name": "PRAKASH SPECIMEN DESHMUKH",
+    "application_roll_number": "SP-000416",
     "name_aadhaar": "ARJUN SPECIMEN DESHMUKH",
     "father_aadhaar": "PRAKASH SPECIMEN DESHMUKH",
-    "dob_aadhaar": "09-11-2006",
-    "roll_typed": "SP-000416"
+    "dob_aadhaar": "2006-11-09",
+    "name_otr": "ARJUN SPECIMEN DESHMUKH",
+    "father_name_otr": "PRAKASH SPECIMEN DESHMUKH",
+    "dob_otr": "2006-11-09"
   },
   "expected_findings": {
-    "R4": "CHECK"
-  },
-  "expected_fields": {}
+    "R7:document_income_certificate": "manual_review",
+    "R4:income": "insufficient_information"
+  }
 }

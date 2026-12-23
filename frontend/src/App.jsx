@@ -36,7 +36,9 @@ export default function App() {
     setError(null);
     try {
       await api.deleteSession(sessionId);
-      const notice = idle ? "Session deleted after 15 minutes of inactivity." : "Session deleted.";
+      const notice = idle
+        ? "Your session expired after 15 minutes with no activity. Nothing was kept."
+        : "Session deleted. Nothing was kept.";
       dispatch({ type: "RESET", sessionId, notice });
       navigate("/", { replace: true });
     } catch (err) {

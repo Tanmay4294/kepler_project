@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Segoe UI, system-ui, sans-serif">
+  <rect width="1440" height="900" fill="#f4f7f5"/>
+  <text x="40" y="42" font-size="26" font-weight="700" fill="#14283a">FormGuard architecture — local pre-submission check</text>
+  <text x="40" y="64" font-size="14" fill="#52616d">Fresh PM-USP CSSS applications, AY 2026–27 · local HTTP with per-session Bearer token · synthetic SPECIMEN data only · not an official verification</text>
+
+  <!-- Browser -->
+  <rect x="40" y="88" width="320" height="772" rx="14" fill="#ffffff" stroke="#0a625a" stroke-width="2"/>
+  <rect x="40" y="88" width="320" height="44" rx="14" fill="#0a625a"/>
+  <text x="60" y="116" font-size="15" font-weight="700" fill="#ffffff">Applicant browser · React + Vite</text>
+  <g font-size="13" fill="#223442">
+    <rect x="64" y="150" width="272" height="62" rx="8" fill="#e7f2ee" stroke="#0a625a"/>
+    <text x="80" y="174" font-weight="700">1 · Questionnaire</text>
+    <text x="80" y="195" fill="#52616d">scope · timing · income · identity · DOB</text>
+
+    <rect x="64" y="238" width="272" height="62" rx="8" fill="#e7f2ee" stroke="#0a625a"/>
+    <text x="80" y="262" font-weight="700">2 · Documents</text>
+    <text x="80" y="283" fill="#52616d">upload, replace, remove · status</text>
+
+    <rect x="64" y="326" width="272" height="62" rx="8" fill="#e7f2ee" stroke="#0a625a"/>
+    <text x="80" y="350" font-weight="700">3 · Review extracted values</text>
+    <text x="80" y="371" fill="#52616d">confirm · attested correction · highlight</text>
+
+    <rect x="64" y="414" width="272" height="62" rx="8" fill="#e7f2ee" stroke="#0a625a"/>
+    <text x="80" y="438" font-weight="700">4 · Report</text>
+    <text x="80" y="459" fill="#52616d">5 status counts · finding groups</text>
+
+    <rect x="64" y="502" width="272" height="62" rx="8" fill="#e7f2ee" stroke="#0a625a"/>
+    <text x="80" y="526" font-weight="700">5 · Evidence &amp; correction</text>
+    <text x="80" y="547" fill="#52616d">source page highlight · official citations</text>
+
+    <rect x="64" y="590" width="272" height="66" rx="8" fill="#f9efde" stroke="#805013"/>
+    <text x="80" y="614" font-weight="700" fill="#805013">Freshness guard</text>
+    <text x="80" y="635" fill="#52616d">marks stale on mutation, focus,</text>
+    <text x="80" y="649" fill="#52616d">revision mismatch, or valid_until</text>
+
+    <rect x="64" y="682" width="272" height="70" rx="8" fill="#ffffff" stroke="#d4dfdb"/>
+    <text x="80" y="706" font-weight="700">Session controls</text>
+    <text x="80" y="727" fill="#52616d">in-memory state · Delete session</text>
+    <text x="80" y="741" fill="#52616d">15-min idle expiry · PNG previews</text>
+
+    <rect x="64" y="778" width="272" height="58" rx="8" fill="#ffffff" stroke="#d4dfdb"/>
+    <text x="80" y="801" font-weight="700">Characteristics</text>
+    <text x="80" y="822" fill="#52616d">marksheet + income extraction · English</text>
+  </g>
+  <g stroke="#0a625a" stroke-width="2" fill="none" marker-end="url(#arrow)">
+    <path d="M200 212 L200 234"/>
+    <path d="M200 300 L200 322"/>
+    <path d="M200 388 L200 410"/>
+    <path d="M200 476 L200 498"/>
+  </g>
+
+  <!-- Browser to Backend -->
+  <g stroke="#14283a" stroke-width="2.5" fill="none" marker-end="url(#arrowDark)" marker-start="url(#arrowDarkStart)">
+    <path d="M360 410 L400 410 L400 250 L428 250"/>
+  </g>
+
+
+  <!-- Backend -->
+  <rect x="430" y="88" width="480" height="480" rx="14" fill="#ffffff" stroke="#14283a" stroke-width="2"/>
+  <rect x="430" y="88" width="480" height="44" rx="14" fill="#14283a"/>
+  <text x="452" y="116" font-size="15" font-weight="700" fill="#ffffff">FastAPI backend · 127.0.0.1:8000</text>
+
+  <g font-size="13" fill="#223442">
+    <rect x="454" y="150" width="204" height="72" rx="8" fill="#f4f7f5" stroke="#d4dfdb"/>
+    <text x="468" y="173" font-weight="700">Sessions &amp; auth</text>
+    <text x="468" y="192" fill="#52616d">POST /sessions · token</text>
+    <text x="468" y="208" fill="#52616d">GET/DELETE /sessions/{id}</text>
+
+    <rect x="678" y="150" width="208" height="72" rx="8" fill="#f4f7f5" stroke="#d4dfdb"/>
+    <text x="692" y="173" font-weight="700">Questionnaire</text>
+    <text x="692" y="192" fill="#52616d">PUT /answers (wrapped)</text>
+    <text x="692" y="208" fill="#52616d">revision bump</text>
+
+    <rect x="454" y="238" width="432" height="76" rx="8" fill="#f4f7f5" stroke="#d4dfdb"/>
+    <text x="468" y="261" font-weight="700">Documents &amp; extraction</text>
+    <text x="468" y="280" fill="#52616d">POST /documents (category + file) · DELETE · GET pages/{n}.png</text>
+    <text x="468" y="297" fill="#52616d">PyMuPDF native text · Tesseract OCR when installed · conservative on failure</text>
+
+    <rect x="454" y="330" width="432" height="76" rx="8" fill="#f4f7f5" stroke="#d4dfdb"/>
+    <text x="468" y="353" font-weight="700">Applicant review</text>
+    <text x="468" y="372" fill="#52616d">PUT /fields/{id} · confirm | correct + attestation | manual</text>
+    <text x="468" y="389" fill="#52616d">GET/PUT /selections · PUT /documents/{id}/review · GET reviews</text>
+
+    <rect x="454" y="422" width="432" height="80" rx="8" fill="#e7f2ee" stroke="#0a625a"/>
+    <text x="468" y="445" font-weight="700">POST /check · RuleService</text>
+    <text x="468" y="464" font-size="12" fill="#52616d">reads one consistent snapshot + input_revision</text>
+    <text x="468" y="480" font-size="12" fill="#52616d">rechecks session + revision after evaluation · 409 if changed</text>
+    <text x="468" y="495" font-size="12" fill="#52616d">generates findings on demand · writes no report history</text>
+
+    <rect x="454" y="514" width="432" height="38" rx="8" fill="#ffffff" stroke="#d4dfdb"/>
+    <text x="468" y="538" font-size="11.5" fill="#52616d">Exposed headers: Input-Revision · Rulepack-Version · Deadline-Revision</text>
+  </g>
+
+  <g stroke="#14283a" stroke-width="2" fill="none" marker-end="url(#arrowDark)">
+    <path d="M556 222 L556 234"/>
+    <path d="M658 262 L670 262"/>
+  </g>
+
+  <!-- Backend to engine / rulepack / storage -->
+  <g stroke="#0a625a" stroke-width="2.5" fill="none" marker-end="url(#arrow)" marker-start="url(#arrowStart)">
+    <path d="M886 460 L912 460 L912 250 L956 250"/>
+    <path d="M670 568 L670 604"/>
+  </g>
+  <path d="M1180 418 L1180 392" stroke="#0a625a" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- Engine -->
+  <rect x="960" y="88" width="440" height="320" rx="14" fill="#ffffff" stroke="#0a625a" stroke-width="2"/>
+  <rect x="960" y="88" width="440" height="44" rx="14" fill="#0a625a"/>
+  <text x="982" y="116" font-size="15" font-weight="700" fill="#ffffff">Rule engine · pure Python</text>
+  <g font-size="13" fill="#223442">
+    <text x="982" y="160" font-weight="700">R1–R11 evaluation</text>
+    <text x="982" y="181" fill="#52616d">scope gate · R1 board · R2 course · R3 gap/fresh</text>
+    <text x="982" y="199" fill="#52616d">R4 income · R5 other benefits · R6 institute</text>
+    <text x="982" y="217" fill="#52616d">R7 documents · R8 application vs marksheet</text>
+    <text x="982" y="235" fill="#52616d">R9 Aadhaar/OTR/DOB · R10 seeding · R11 deadlines</text>
+    <rect x="980" y="250" width="400" height="52" rx="8" fill="#f4f7f5" stroke="#d4dfdb"/>
+    <text x="994" y="270" font-size="12" fill="#223442">Reads answers, documents, fields, reviews, selections. Uses exact Decimal,</text>
+    <text x="994" y="286" font-size="12" fill="#223442">NFC/case/whitespace name compare, exact roll compare. Never guesses.</text>
+    <text x="982" y="326" font-weight="700">Statuses (all five always counted)</text>
+    <text x="982" y="346" fill="#52616d">passed · needs_attention · manual_review ·</text>
+    <text x="982" y="363" fill="#52616d">insufficient_information · not_applicable</text>
+    <text x="982" y="388" font-size="12" fill="#0a625a">Returns checks, evidence, sources, counts, valid_until and revisions.</text>
+  </g>
+
+  <!-- Rulepack -->
+  <rect x="960" y="418" width="440" height="160" rx="14" fill="#ffffff" stroke="#0a625a" stroke-width="2"/>
+  <rect x="960" y="418" width="440" height="44" rx="14" fill="#0a625a"/>
+  <text x="982" y="446" font-size="15" font-weight="700" fill="#ffffff">Versioned rulepack · YAML</text>
+  <g font-size="13" fill="#223442">
+    <text x="982" y="486">pm-usp-csss · AY 2026-27 · fresh · v1.0.0</text>
+    <text x="982" y="506" font-size="12.5" fill="#52616d">Sources: scheme guidelines, prior-cycle FAQ, current NSP notices</text>
+    <text x="982" y="524" font-size="12.5" fill="#52616d">Schedule revision nsp-2026-12-23 · student 31-12-2026</text>
+    <text x="982" y="541" font-size="12.5" fill="#52616d">L1 15-01-2027 · L2 31-01-2027 (Sunday; kept as manual reminder)</text>
+    <text x="982" y="558" font-size="12.5" fill="#52616d">Conservative policies: R3 manual; category and UDID manual unless known</text>
+    <text x="982" y="575" font-size="12.5" fill="#52616d">Missing rulepack → 503 rulepack_unavailable (no mock fallback)</text>
+  </g>
+
+  <!-- Storage -->
+  <rect x="430" y="608" width="480" height="252" rx="14" fill="#ffffff" stroke="#14283a" stroke-width="2"/>
+  <rect x="430" y="608" width="480" height="44" rx="14" fill="#14283a"/>
+  <text x="452" y="636" font-size="15" font-weight="700" fill="#ffffff">Local storage · .formguard/</text>
+  <g font-size="13" fill="#223442">
+    <text x="454" y="678" font-weight="700">SQLite</text>
+    <text x="454" y="698" fill="#52616d">sessions (+ input_revision, expiry) · answers · documents</text>
+    <text x="454" y="716" fill="#52616d">document fields + candidates · field reviews</text>
+    <text x="454" y="734" fill="#52616d">document selections · document reviews</text>
+    <text x="454" y="762" font-weight="700">Local uploads directory</text>
+    <text x="454" y="782" fill="#52616d">Stored files · DELETE session removes rows and files</text>
+    <text x="454" y="800" fill="#52616d">Expired sessions cleaned on startup and every 60 s</text>
+    <rect x="454" y="814" width="432" height="34" rx="8" fill="#f9efde" stroke="#805013"/>
+    <text x="468" y="836" font-size="12" fill="#805013">Reports/findings are generated on demand and never written to the database.</text>
+  </g>
+
+  <!-- Privacy notes -->
+  <rect x="960" y="608" width="440" height="252" rx="14" fill="#ffffff" stroke="#d4dfdb" stroke-width="2"/>
+  <rect x="960" y="608" width="440" height="44" rx="14" fill="#e7f2ee"/>
+  <text x="982" y="636" font-size="15" font-weight="700" fill="#084c46">Trust boundaries and privacy</text>
+  <g font-size="13" fill="#52616d">
+    <text x="982" y="678" fill="#223442">✓ Per-session Bearer token; token hash stored server-side</text>
+    <text x="982" y="702" fill="#223442">✓ Every session path checks token + expiry</text>
+    <text x="982" y="726" fill="#223442">✓ Preview PNG requires the session token</text>
+    <text x="982" y="750" fill="#223442">✓ No external AI service; no applicant values in logs</text>
+    <text x="982" y="774" fill="#223442">✓ CORS for local Vite origins; revision headers exposed</text>
+    <text x="982" y="798" fill="#223442">✓ Delete session: 204; later access returns 404</text>
+    <text x="982" y="822" fill="#223442">✓ Idle browser expiry 15 min; server TTL 24 h default</text>
+    <text x="982" y="846" fill="#223442">✓ Synthetic SPECIMEN demo data only</text>
+  </g>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#0a625a"/>
+    </marker>
+    <marker id="arrowDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#14283a"/>
+    </marker>
+    <marker id="arrowDarkStart" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 10 0 L 0 5 L 10 10 z" fill="#14283a"/>
+    </marker>
+    <marker id="arrowStart" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 10 0 L 0 5 L 10 10 z" fill="#0a625a"/>
+    </marker>
+  </defs>
+</svg>

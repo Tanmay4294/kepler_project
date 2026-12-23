@@ -3,20 +3,34 @@
   "split": "development",
   "case": "father_name_mismatch",
   "answers": {
+    "application_track": "fresh",
+    "application_ay": "2026-27",
     "course": "regular",
     "gap_year": "no",
+    "first_year_admission": "yes",
+    "admission_ay": "2026-27",
+    "class_xii_completion_ay": "2026",
+    "board_session": "regular",
+    "board": "Fictional State Board",
+    "stream": "Science",
     "board_list": "yes",
-    "income": 280000,
-    "other_scholarship": "no",
+    "income": "280000",
+    "income_basis_confirmed": "yes",
+    "other_benefit_stage": "none",
     "category": "general",
     "has_disability": false,
+    "application_student_name": "VIKRAM SPECIMEN PATIL",
+    "application_father_name": "SURESH SPECIMEN PATIL",
+    "application_roll_number": "SP-000214",
     "name_aadhaar": "VIKRAM SPECIMEN PATIL",
     "father_aadhaar": "SURESH SPECIMEN PATIL",
-    "dob_aadhaar": "14-03-2006",
-    "roll_typed": "SP-000214"
+    "dob_aadhaar": "2006-03-14",
+    "name_otr": "VIKRAM SPECIMEN PATIL",
+    "father_name_otr": "SURESH SPECIMEN PATIL",
+    "dob_otr": "2006-03-14"
   },
   "expected_findings": {
-    "R8": "FIX"
-  },
-  "expected_fields": {}
+    "R8:father_name": "needs_attention",
+    "R8:student_name": "passed"
+  }
 }

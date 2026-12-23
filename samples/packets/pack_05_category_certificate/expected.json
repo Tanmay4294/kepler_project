@@ -3,21 +3,35 @@
   "split": "development",
   "case": "clean_category",
   "answers": {
+    "application_track": "fresh",
+    "application_ay": "2026-27",
     "course": "regular",
     "gap_year": "no",
+    "first_year_admission": "yes",
+    "admission_ay": "2026-27",
+    "class_xii_completion_ay": "2026",
+    "board_session": "regular",
+    "board": "Fictional State Board",
+    "stream": "Science",
     "board_list": "yes",
-    "income": 445000,
-    "other_scholarship": "no",
+    "income": "445000",
+    "income_basis_confirmed": "yes",
+    "other_benefit_stage": "none",
     "category": "obc",
     "has_disability": false,
+    "application_student_name": "SNEHA SPECIMEN REDDY",
+    "application_father_name": "NARESH SPECIMEN REDDY",
+    "application_roll_number": "SP-000527",
     "name_aadhaar": "SNEHA SPECIMEN REDDY",
     "father_aadhaar": "NARESH SPECIMEN REDDY",
-    "dob_aadhaar": "27-02-2006",
-    "roll_typed": "SP-000527"
+    "dob_aadhaar": "2006-02-27",
+    "name_otr": "SNEHA SPECIMEN REDDY",
+    "father_name_otr": "NARESH SPECIMEN REDDY",
+    "dob_otr": "2006-02-27"
   },
   "expected_findings": {
-    "R7": "PASS",
-    "R8": "PASS"
-  },
-  "expected_fields": {}
+    "R7:document_category_certificate": "passed",
+    "R7:document_income_certificate": "passed",
+    "R8:student_name": "passed"
+  }
 }

@@ -7,6 +7,7 @@ export default function ReviewField({
   onSelect, onShow, onDraft, onSave, onDismissError,
 }) {
   const [editing, setEditing] = useState(false);
+  const [attested, setAttested] = useState(false);
   const editButton = useRef(null);
   const candidate = field.candidates[candidateIndex];
   const evidence = candidate?.evidence;
@@ -21,13 +22,16 @@ export default function ReviewField({
 
   function endEdit() {
     setEditing(false);
+    setAttested(false);
     requestAnimationFrame(() => editButton.current?.focus());
   }
 
   async function saveEdit(event) {
     event.preventDefault();
     if (busy || !hasDraft || !value.trim()) return;
-    if (await onSave(reviewUpdate(field, { index: candidateIndex, value }))) endEdit();
+    if (candidate && !attested) return;
+    const update = reviewUpdate(field, { index: candidateIndex, value, attested });
+    if (await onSave(update)) endEdit();
   }
 
   return (
@@ -80,7 +84,10 @@ export default function ReviewField({
           </button>
         )}
         {!open && (
-          <button type="button" className="btn-text btn-small" ref={editButton} onClick={() => setEditing(true)}>
+          <button type="button" className="btn-text btn-small" ref={editButton} onClick={() => {
+            setAttested(false);
+            setEditing(true);
+          }}>
             {candidate ? "Correct" : "Enter value"}
           </button>
         )}
@@ -91,9 +98,16 @@ export default function ReviewField({
           <input id={`value-${field.id}`} type="text" autoFocus maxLength={300} value={value}
             placeholder={isDate ? "YYYY-MM-DD" : undefined} onChange={(event) => onDraft(event.target.value)} />
           {isDate && <p className="hint">Enter the date in YYYY-MM-DD format.</p>}
+          {candidate && (
+            <label className="option attestation">
+              <input type="checkbox" checked={attested}
+                onChange={(event) => setAttested(event.target.checked)} />
+              <span>I read this corrected value from the highlighted place on the page.</span>
+            </label>
+          )}
           <div className="field-actions">
-            <button type="submit" className="btn-small" disabled={!hasDraft || !value.trim()}>
-              {candidate ? "Save correction" : "Save manual value"}
+            <button type="submit" className="btn-small" disabled={!hasDraft || !value.trim() || (Boolean(candidate) && !attested)}>
+              {candidate ? "Save attested correction" : "Save manual value"}
             </button>
             <button type="button" className="btn-secondary btn-small" onClick={() => {
               onDraft(undefined);

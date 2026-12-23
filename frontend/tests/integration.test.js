@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ApiError, createRealApi, isMockMode } from "../src/api/realApi.js";
 import { DOCUMENT_CATEGORIES, missingSlots, validateFile } from "../src/lib/docs.js";
-import { adaptField, adaptFindings, evidenceBox, isReviewed, reviewUpdate } from "../src/lib/review.js";
+import {
+  adaptField, adaptFindings, candidateBox, evidenceBox, isReviewed, reportFromResult, reviewUpdate,
+} from "../src/lib/review.js";
 
 const session = { id: "test-session", access_token: "test-token", expires_at: "2026-12-19T00:00:00Z" };
 
@@ -136,6 +138,9 @@ test("ambiguous, corrected and missing fields retain source candidates and revie
   assert.deepEqual(reviewUpdate({ status: "missing", candidates: [] }, { value: " Specimen " }), {
     action: "manual", value: "Specimen",
   });
+  assert.deepEqual(reviewUpdate(field, { index: 0, value: " Meera Sen ", attested: true }), {
+    action: "correct", candidate_index: 0, value: "Meera Sen", transcription_attested: true,
+  });
 });
 
 test("evidence uses the dimensions of the matching page and leaves absent boxes empty", () => {
@@ -147,14 +152,70 @@ test("evidence uses the dimensions of the matching page and leaves absent boxes 
   assert.equal(evidenceBox(null, page), null);
 });
 
-test("real verification is unavailable and mock mode requires both explicit settings", async () => {
-  const { api, calls } = serve();
-  assert.equal(api.verificationAvailable, false);
-  await assert.rejects(api.check("test"), { status: 501 });
-  assert.equal(calls.length, 0);
+test("check posts to the real endpoint, returns the full report and tracks input revision", async () => {
+  const result = {
+    schema_version: "1", findings: [], input_revision: 4,
+    status_counts: { passed: 0, needs_attention: 1, manual_review: 2, insufficient_information: 3, not_applicable: 4 },
+    valid_until: "2026-12-31T18:30:00Z", sources: [], rulepack: { version: "2026.12.1" },
+  };
+  const { api, calls } = serve(
+    Response.json(session, { status: 201 }),
+    Response.json(result, { headers: { "X-FormGuard-Input-Revision": "4" } }),
+  );
+  assert.equal(api.verificationAvailable, true);
+  await api.createSession();
+  assert.equal(api.revision(session.id), 0);
+  assert.deepEqual(await api.check(session.id), result);
+  assert.equal(calls[1].url, "http://127.0.0.1:8000/sessions/test-session/check");
+  assert.equal(calls[1].method, "POST");
+  assert.equal(calls[1].headers.get("Authorization"), "Bearer test-token");
+  assert.equal(api.revision(session.id), 4);
   assert.equal(isMockMode("production", "1"), false);
   assert.equal(isMockMode("mock", "0"), false);
   assert.equal(isMockMode("mock", "1"), true);
+});
+
+test("check rejects a malformed report and keeps safe server error details", async () => {
+  const { api } = serve(
+    Response.json(session, { status: 201 }),
+    Response.json({ findings: [] }),
+    Response.json({ detail: "Scholarship verification is unavailable because no supported rulepack is loaded.", code: "rulepack_unavailable" }, { status: 503 }),
+  );
+  await api.createSession();
+  await assert.rejects(api.check(session.id), { status: 502 });
+  await assert.rejects(api.check(session.id), (err) => {
+    assert.equal(err.status, 503);
+    assert.equal(err.code, "rulepack_unavailable");
+    assert.match(err.message, /rulepack is loaded/);
+    return true;
+  });
+});
+
+test("report normalization keeps five counts and candidate geometry maps to a preview box", () => {
+  const { findings, report } = reportFromResult({
+    findings: [
+      { id: "a", rule_id: "R8", status: "needs_attention" },
+      { id: "b", rule_id: "R7", status: "passed" },
+    ],
+    input_revision: 3,
+    valid_until: "2026-12-31T18:30:00Z",
+    rulepack: { version: "2026.12.1" },
+    sources: [{ id: "G-1" }],
+  });
+  assert.deepEqual(findings.map((finding) => [finding.status, finding.canonical_status]), [
+    ["FIX", "needs_attention"], ["PASS", "passed"],
+  ]);
+  assert.deepEqual(report.statusCounts, {
+    needs_attention: 1, manual_review: 0, insufficient_information: 0,
+    passed: 1, not_applicable: 0,
+  });
+  assert.equal(report.inputRevision, 3);
+  assert.equal(report.rulepack.version, "2026.12.1");
+  assert.deepEqual(candidateBox({
+    geometry: { bbox: [100, 50, 300, 100], page_width: 1000, page_height: 500 },
+  }), { x: 0.1, y: 0.1, w: 0.2, h: 0.1 });
+  assert.equal(candidateBox({ geometry: null }), null);
+  assert.equal(candidateBox({}), null);
 });
 
 test("future findings map statuses while preserving separate IDs for a shared rule", () => {

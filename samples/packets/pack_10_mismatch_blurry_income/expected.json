@@ -3,21 +3,34 @@
   "split": "development",
   "case": "multiple",
   "answers": {
+    "application_track": "fresh",
+    "application_ay": "2026-27",
     "course": "regular",
     "gap_year": "no",
+    "first_year_admission": "yes",
+    "admission_ay": "2026-27",
+    "class_xii_completion_ay": "2026",
+    "board_session": "regular",
+    "board": "Fictional State Board",
+    "stream": "Science",
     "board_list": "yes",
-    "income": 150000,
-    "other_scholarship": "no",
+    "income": "150000",
+    "income_basis_confirmed": "yes",
+    "other_benefit_stage": "none",
     "category": "general",
     "has_disability": false,
+    "application_student_name": "ADITYA SPECIMEN KULKARNI",
+    "application_father_name": "VIJAY SPECIMEN KULKARNI",
+    "application_roll_number": "SP-001074",
     "name_aadhaar": "ADITYA SPECIMEN KULKARNI",
     "father_aadhaar": "VIJAY SPECIMEN KULKARNI",
-    "dob_aadhaar": "19-04-2006",
-    "roll_typed": "SP-001074"
+    "dob_aadhaar": "2006-04-19",
+    "name_otr": "ADITYA SPECIMEN KULKARNI",
+    "father_name_otr": "VIJAY SPECIMEN KULKARNI",
+    "dob_otr": "2006-04-19"
   },
   "expected_findings": {
-    "R4": "CHECK",
-    "R8": "FIX"
-  },
-  "expected_fields": {}
+    "R7:document_income_certificate": "manual_review",
+    "R8:father_name": "needs_attention"
+  }
 }

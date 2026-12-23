@@ -1,25 +1,30 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/api.js";
 import { goExpired, isSessionGone } from "../lib/session.js";
-import { adaptFindings, isReviewed } from "../lib/review.js";
+import {
+  FINDING_ORDER, STATUS_LABEL, canonicalStatus, isReviewed, reportFromResult,
+} from "../lib/review.js";
 import { useSession } from "../state/sessionContext.js";
 import Icon from "../components/Icon.jsx";
 
-const ORDER = ["FIX", "CHECK", "PASS", "NA"];
-const LABEL = {
-  FIX: "Needs attention",
-  CHECK: "Manual verification",
-  PASS: "Passed",
-  NA: "Not applicable",
+const ICON = {
+  needs_attention: "!", manual_review: "?", insufficient_information: "?",
+  passed: "✓", not_applicable: "–",
 };
-const ICON = { FIX: "!", CHECK: "?", PASS: "✓", NA: "–" };
+const BADGE = {
+  needs_attention: "fix", manual_review: "check", insufficient_information: "check",
+  passed: "pass", not_applicable: "na",
+};
 
 export function StatusBadge({ status }) {
+  const key = canonicalStatus(status);
+  const label = STATUS_LABEL[key] ?? status;
+  const badge = BADGE[key] ?? String(status).toLowerCase();
   return (
-    <span className={`badge ${String(status).toLowerCase()}`}>
-      <span aria-hidden="true">{ICON[status] ?? "?"}</span>{" "}
-      {LABEL[status] ?? status}
+    <span className={`badge ${badge}`}>
+      <span aria-hidden="true">{ICON[key] ?? "?"}</span>{" "}
+      {label}
     </span>
   );
 }
@@ -29,21 +34,62 @@ export default function Report() {
   const navigate = useNavigate();
   const [rerunning, setRerunning] = useState(false);
   const [rerunError, setRerunError] = useState(null);
+  const report = state.report;
+  const sessionId = state.sessionId;
+  const inputRevision = report?.inputRevision ?? null;
+  const validUntil = report?.validUntil ?? null;
+
+  // A result is only valid for the input revision it was computed from and
+  // until its earliest known invalidation boundary.
+  useEffect(() => {
+    if (!sessionId || !state.checked || api.mode === "mock") return undefined;
+    let active = true;
+    let timer;
+    const markStale = () => {
+      if (active) dispatch({ type: "STALE", sessionId });
+    };
+    const boundary = validUntil ? Date.parse(validUntil) : NaN;
+    if (Number.isFinite(boundary)) {
+      if (Date.now() >= boundary) markStale();
+      else timer = setTimeout(markStale, Math.min(boundary - Date.now(), 2_147_483_647));
+    }
+    async function sync() {
+      if (document.visibilityState === "hidden") return;
+      try {
+        await api.getSession(sessionId);
+      } catch (err) {
+        if (active && isSessionGone(err)) goExpired(dispatch, sessionId);
+        return;
+      }
+      if (!active) return;
+      const current = api.revision?.(sessionId) ?? null;
+      if (current != null && inputRevision != null && current !== inputRevision) markStale();
+      if (Number.isFinite(boundary) && Date.now() >= boundary) markStale();
+    }
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [sessionId, state.checked, inputRevision, validUntil, dispatch]);
 
   if (!state.sessionId) return <Navigate to="/" replace />;
 
   const findings = state.findings ?? [];
-  const groups = ORDER.map((s) => ({
-    s,
-    items: findings.filter((f) => f.status === s),
-  }));
 
   async function rerun() {
     setRerunning(true);
     setRerunError(null);
     try {
       const res = await api.check(state.sessionId);
-      dispatch({ type: "FINDINGS", sessionId: state.sessionId, findings: adaptFindings(res) });
+      const normalized = reportFromResult(res);
+      dispatch({
+        type: "FINDINGS", sessionId: state.sessionId,
+        findings: normalized.findings, report: normalized.report,
+      });
     } catch (err) {
       if (isSessionGone(err)) {
         goExpired(dispatch, state.sessionId);
@@ -97,12 +143,29 @@ export default function Report() {
     );
   }
 
+  const counts = report?.statusCounts ?? Object.fromEntries(FINDING_ORDER.map((key) => [
+    key, findings.filter((finding) => finding.canonical_status === key).length,
+  ]));
+  const isMock = api.mode === "mock";
+  const rulepackVersion = report?.rulepack?.version ?? null;
+  const verifiedAt = report?.verifiedAt && Number.isFinite(Date.parse(report.verifiedAt))
+    ? new Date(report.verifiedAt).toLocaleString() : null;
+
   return (
     <div className="report-page">
       <h1>Your check results</h1>
       <p className="lead">
-        Simulated results from the fictional FormGuard demo.
+        {isMock
+          ? "Simulated results from the fictional FormGuard demo."
+          : "Pre-submission check for a fresh AY 2026-27 application. FormGuard checked your answers, documents and declarations against the loaded rulepack."}
       </p>
+      {!isMock && report && (
+        <p className="hint">
+          {verifiedAt && <>Checked {verifiedAt}. </>}
+          {rulepackVersion && <>Rulepack {rulepackVersion}. </>}
+          This is not an official verification.
+        </p>
+      )}
 
       {state.stale && (
         <div role="alert" className="stale">
@@ -123,10 +186,10 @@ export default function Report() {
       )}
 
       <ul className="counts" aria-label="Result counts">
-        {groups.map(({ s, items }) => (
-          <li key={s}>
-            <StatusBadge status={s} />
-            <b className="count">{items.length}</b>
+        {FINDING_ORDER.map((key) => (
+          <li key={key}>
+            <StatusBadge status={key} />
+            <b className="count">{counts[key] ?? 0}</b>
           </li>
         ))}
       </ul>
@@ -139,12 +202,13 @@ export default function Report() {
       )}
 
       <div className={state.stale ? "dim" : ""}>
-        {groups
-          .filter((g) => g.items.length)
-          .map(({ s, items }) => (
-            <details key={s} className="group" open>
+        {FINDING_ORDER.map((key) => {
+          const items = findings.filter((finding) => finding.canonical_status === key);
+          if (!items.length) return null;
+          return (
+            <details key={key} className="group" open>
               <summary>
-                <StatusBadge status={s} />
+                <StatusBadge status={key} />
                 <span className="group-count">{items.length}</span>
               </summary>
               <ul className="finding-list">
@@ -159,7 +223,7 @@ export default function Report() {
                         )
                       }
                     >
-                      <span className="finding-meta"><StatusBadge status={f.status} /><b>{f.rule_id}</b></span>
+                      <span className="finding-meta"><StatusBadge status={f.canonical_status} /><b>{f.rule_id}</b></span>
                       <strong>{f.title}</strong>
                       <span className="hint">{f.message}</span>
                       <span className="finding-action">View evidence <Icon name="arrow" /></span>
@@ -173,7 +237,8 @@ export default function Report() {
                 ))}
               </ul>
             </details>
-          ))}
+          );
+        })}
       </div>
 
       <p className="disclaimer">

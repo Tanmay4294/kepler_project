@@ -183,6 +183,7 @@ def test_review_ambiguity_confirmation_correction_and_manual_entry(client: TestC
     assert corrected["status"] == "corrected" and corrected["candidates"] == roll["candidates"]
     assert corrected["review"] == {
         "action": "correct", "candidate_index": 1, "value": " 0033 ", "normalized_value": "0033",
+        "transcription_attested": False,
     }
     manual = update("board", {"action": "manual", "value": "Fictional Board"}).raise_for_status().json()
     assert manual["status"] == "manual" and manual["candidates"] == []
@@ -225,7 +226,7 @@ def test_field_routes_and_cross_session_access(client: TestClient) -> None:
     assert client.put(f"{other_url}/fields/{field_id}", headers=other_auth, json={"action": "confirm"}).status_code == 404
 
     schema = client.get("/openapi.json").raise_for_status().json()["paths"]
-    assert len([(path, method) for path, methods in schema.items() for method in methods]) == 14
+    assert len([(path, method) for path, methods in schema.items() for method in methods]) == 19
     assert set(schema["/sessions/{session_id}/answers"]) == {"get", "put"}
     document_path = "/sessions/{session_id}/documents/{document_id}"
     assert set(schema[document_path]) == {"delete"}

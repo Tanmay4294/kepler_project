@@ -1,0 +1,155 @@
+# FormGuard testing evidence
+
+Date of measurements: **23 December 2026**. Environment: Windows, Python 3.12.10,
+Node 24.20.0, Chrome headless (Playwright), backend on `127.0.0.1:8000`, Vite on
+`127.0.0.1:5173`. All packets and screenshots use fictional SPECIMEN data.
+
+Only measured results are recorded here. The historical held-out split
+(`samples/held_out/`) was not present or inspected. No usability sessions have
+been run yet.
+
+## 1. Backend regression suite
+
+Command: `python -m pytest backend/tests -q -rs`
+
+```
+106 passed, 3 skipped
+SKIPPED [3] backend/tests/test_ocr_integration.py:39: Tesseract executable unavailable
+```
+
+The 106 passing tests cover session auth/expiry, upload validation and limits,
+document deletion, extraction and previews, field review and attestation,
+revision bumps, selections, document reviews, rulepack loading/validation, all
+R1–R11 branches, scope gate, evidence/source integrity, privacy/no-log checks,
+concurrency (409), missing rulepack (503), CORS headers, and no report writes.
+The three skipped tests exercise a real Tesseract executable. Tesseract is not
+installed on this machine, so true OCR recognition was not run; OCR-unavailable
+behaviour is tested and passed.
+
+## 2. Frontend regression suite, lint and build
+
+Commands from `frontend/`:
+
+```
+npm test          → 12 tests, 12 passed, 0 failed
+npm run lint      → 0 warnings, 0 errors
+npm run build     → Vite production build completed (dist/)
+```
+
+The contract tests cover token privacy, wrapped answers, multipart categories,
+authenticated previews, 404 session handling, deletion, validation errors,
+review provenance and attestation, geometry mapping, the real check endpoint,
+headers/revision tracking, safe 503 handling, malformed check responses, report
+normalisation and canonical status mapping.
+
+## 3. Development packet run against the real API
+
+Command (backend running):
+
+```
+python tools/samples.py
+python tools/run_packets.py --api http://127.0.0.1:8000 --split all --out results
+python eval/score.py samples/packets results
+```
+
+All 10 development packets and the Meera demo packet completed with **0 contract
+problems**. Every report passed envelope validation: all five count keys, counts
+sum to findings, unique finding IDs, unique `(rule_id, check_key)`, resolvable
+sources, no eligibility flags, valid evidence geometry.
+
+```
+Packets scored: 10 (results found: 10, missing: 0)
+Planted issues caught: 13/13 (100.0%)
+Clean packets with a false needs_attention warning: 0/2
+By rule: R4 2/2, R7 7/7, R8 4/4
+```
+
+| Packet | Expected check status | Observed | Counts (passed / needs attention / manual / missing / N/A) |
+| --- | --- | --- | --- |
+| `pack_01_clean` | R7 marksheet+income passed, R8 all passed, R4 passed, R9 DOB passed | Matched all | 11 / 0 / 8 / 0 / 2 |
+| `pack_02_father_name_mismatch` | R8 father needs_attention, student passed | Matched | 10 / 1 / 8 / 0 / 2 |
+| `pack_03_missing_income` | R7 income needs_attention, R4 missing | Matched | 9 / 1 / 8 / 1 / 2 |
+| `pack_04_blurry_income` | R7 income manual_review (OCR unavailable), R4 missing | Matched | 8 / 0 / 9 / 2 / 2 |
+| `pack_05_category_certificate` | R7 category passed, income passed, R8 student passed | Matched | 12 / 0 / 8 / 0 / 1 |
+| `pack_06_rotated_income` | R7 income manual_review (OCR unavailable) | Matched | 9 / 0 / 9 / 1 / 2 |
+| `pack_07_missing_category` | R7 category needs_attention, income passed | Matched | 11 / 1 / 8 / 0 / 1 |
+| `pack_08_blurry_marksheet` | R7 marksheet manual_review, R8 student missing | Matched | 6 / 0 / 9 / 4 / 2 |
+| `pack_09_mismatch_missing_income` | R7 income needs_attention, R8 father needs_attention | Matched | 7 / 2 / 8 / 2 / 2 |
+| `pack_10_mismatch_blurry_income` | R7 income manual_review, R8 father needs_attention | Matched | 8 / 1 / 9 / 1 / 2 |
+
+Notes on these numbers:
+
+- This is a **10-packet synthetic development set**, not an independent held-out
+  evaluation. It exercises R4, R7 and R8 expectations; the other rules are
+  covered by backend unit and API tests.
+- Image packets depend on Tesseract. Without Tesseract they report
+  `ocr_unavailable` → R7 `manual_review`. With Tesseract installed, image
+  extraction and these expectations must be re-measured.
+
+## 4. Meera Sen scenario against the real backend
+
+`samples/meera_sen/` contains fictional `marksheet.pdf` (prints **Mira Sen**),
+`income.pdf` and `expected.json`. `tools/run_packets.py` ran the scenario through
+sessions → answers → uploads → field confirmation → check → attested
+correction → check again.
+
+- Before correction: R8 `student_name` = `needs_attention` (`values_differ`),
+  R8 father/roll = `passed`, R4 `passed`, R7 both baseline documents `passed`,
+  R9 all three `passed`. Counts: 10 passed / 1 needs attention / 8 manual /
+  0 missing / 2 not applicable.
+- Correction: `PUT /fields/{id}` with `action=correct`, `candidate_index=0`,
+  `value="Meera Sen"`, `transcription_attested=true` → field status `corrected`.
+- After correction: R8 `student_name` = `passed`; counts: **11 passed / 0 needs
+  attention / 8 manual / 0 missing / 2 not applicable**. The evidence still
+  carries the original candidate “Mira Sen” for highlighting.
+
+## 5. Authenticated real-API browser acceptance
+
+Script run with headless Chrome against the Vite frontend and the real FastAPI
+backend (13 assertions passed, no page or console errors after adding the
+favicon):
+
+1. Welcome shows the real-mode page; no mock label.
+2. `POST /sessions` creates a session; token used as Bearer.
+3. Manual questionnaire in 5 sections saved as wrapped `{"answers": ...}` with
+   `income: "240000"`, ISO DOBs `2006-05-22`, application track and benefit
+   stage.
+4. Meera `marksheet.pdf` and `income.pdf` uploaded with real extraction.
+5. Review screen shows preview, highlight and “Mira Sen”; all pending fields
+   confirmed.
+6. Run check shows **10 passed / 1 needs attention / 8 manual / 0 missing /
+   2 not applicable**; R8 student name differs; no eligibility flags.
+7. Evidence page shows intended “Meera Sen” vs reviewed “Mira Sen”, resolves the
+   official FAQ Q15(a) link, labels prior-cycle guidance, and highlights
+   “Name: Mira Sen” with a real bounding box on the page image.
+8. Correction form requires attestation: save button disabled before the
+   checkbox, enabled after; PUT returns 200 with `corrected` and
+   `transcription_attested: true`.
+9. Returning to the report shows the **stale** alert; “Run check again” returns
+   **0 needs attention / 11 passed** and “Student name matches the marksheet”.
+10. Corrected evidence shows `Meera Sen (attested correction; original extracted
+    value: Mira Sen)` and highlights the original value.
+11. A real external `PUT /answers` bumped the revision; a browser `focus` event
+    marked the open report stale, and rerun refreshed it.
+12. **Delete session** returned to Welcome with “Session deleted. Nothing was
+    kept.”; `GET /sessions/{id}` and `POST /sessions/{id}/check` then returned
+    404.
+13. Second session via “Try fictional Meera Sen demo”: blurry PNG income upload
+    shows **OCR unavailable**; report shows R7 “Family income certificate:
+    Inspect this document before you rely on it” as manual review and R4 missing
+    information. Session deleted cleanly.
+
+Screenshots from this run are in `docs/assets/screenshots/` and are embedded in
+`README.md` and the presentation. A real 47-second silent screen recording of
+the same flow is `docs/assets/demo/formguard-meera-demo.webm` (VP9 WebM).
+
+Not covered by browser automation: mobile narrow layout (existing responsive
+CSS and earlier screenshots), 15-minute idle expiry (covered by unit/timer tests
+and code inspection, not by waiting 15 minutes in the browser), production
+deployment (not deployed), and real OCR recognition (Tesseract missing).
+
+## 6. Usability evidence
+
+No usability sessions have been run. `eval/usability_record.md` remains a blank
+template. No timings or completion counts are claimed. Run real sessions with
+fictional data before filling it in.

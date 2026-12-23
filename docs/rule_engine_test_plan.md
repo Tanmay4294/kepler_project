@@ -1,6 +1,6 @@
 # FormGuard rule-engine test plan
 
-This is the frozen test plan for the [rule-engine specification](rule_engine_spec.md). No evaluator has been implemented. Build new, minimal fictional fixtures from the inputs below. Do not open or reuse the existing evaluation packets or expected answers. Reference the [source register](scholarship_sources.md) for each rule. Freeze time and inject a test rulepack and schedule. Test deadlines and any illustrative policy matrix are fixtures only.
+This is the frozen test plan for the [rule-engine specification](rule_engine_spec.md). **Implementation status (2026-12-23):** the Run 1 evaluator and API are implemented and covered by `backend/tests/test_verification.py`, `backend/tests/test_rulepack.py` and the frontend contract tests. Measured results are in [testing_evidence.md](testing_evidence.md). The held-out split remains untouched for a future independent evaluation. Build new, minimal fictional fixtures from the inputs below. Do not open or reuse the existing evaluation packets or expected answers. Reference the [source register](scholarship_sources.md) for each rule. Freeze time and inject a test rulepack and schedule. Test deadlines and any illustrative policy matrix are fixtures only.
 
 ## Test conventions
 

@@ -3,21 +3,33 @@
   "split": "development",
   "case": "clean_rotated",
   "answers": {
+    "application_track": "fresh",
+    "application_ay": "2026-27",
     "course": "regular",
     "gap_year": "no",
+    "first_year_admission": "yes",
+    "admission_ay": "2026-27",
+    "class_xii_completion_ay": "2026",
+    "board_session": "regular",
+    "board": "Fictional State Board",
+    "stream": "Science",
     "board_list": "yes",
-    "income": 365000,
-    "other_scholarship": "no",
+    "income": "365000",
+    "income_basis_confirmed": "yes",
+    "other_benefit_stage": "none",
     "category": "general",
     "has_disability": false,
+    "application_student_name": "ROHAN SPECIMEN VERMA",
+    "application_father_name": "DINESH SPECIMEN VERMA",
+    "application_roll_number": "SP-000638",
     "name_aadhaar": "ROHAN SPECIMEN VERMA",
     "father_aadhaar": "DINESH SPECIMEN VERMA",
-    "dob_aadhaar": "05-05-2006",
-    "roll_typed": "SP-000638"
+    "dob_aadhaar": "2006-05-05",
+    "name_otr": "ROHAN SPECIMEN VERMA",
+    "father_name_otr": "DINESH SPECIMEN VERMA",
+    "dob_otr": "2006-05-05"
   },
   "expected_findings": {
-    "R7": "PASS",
-    "R8": "PASS"
-  },
-  "expected_fields": {}
+    "R7:document_income_certificate": "manual_review"
+  }
 }

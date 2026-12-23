@@ -1,8 +1,9 @@
 """Generate fictional SPECIMEN packets and expected results.
 
-30 packets: 10 for development, 20 held out.
+10 development packets (plus the Meera Sen demo packet in samples/meera_sen).
 Cases: clean, father/name mismatch, missing document, unreadable (blurry)
-photo, rotated clear photo, and packets with several issues.
+photo, rotated clear photo, category certificate cases, and packets with
+several issues.
 
 Run from the project root: python tools/samples.py
 Needs: pip install pymupdf reportlab pillow
@@ -18,6 +19,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "samples/packets"
+MEERA_ROOT = pathlib.Path(__file__).resolve().parent.parent / "samples/meera_sen"
 
 # Each student is fictional. "SPECIMEN" is part of every name on purpose.
 # (name, father, roll no, date of birth, yearly income, issued on)
@@ -34,33 +36,46 @@ STUDENTS = [
     ("ADITYA SPECIMEN KULKARNI", "VIJAY SPECIMEN KULKARNI", "SP-001074", "19-04-2006", "1,50,000", "08-07-2026"),
 ]
 
-# Packet plan: 10 development, 20 held out.
-# 10 clean, 15 with one issue, 5 with several issues.
+# Packet plan: 10 development. The old runner's held-out split is not present
+# in this repository and must never be inspected from here.
 # "marksheet"/"income": "pdf", "rotated_png", "blurry_png" or None (missing).
 # "category_answer" adds the answer key; "category_cert" adds the certificate PDF.
+# Expected statuses are canonical rule-engine statuses; keys are (rule_id, check_key).
+# Image packets depend on Tesseract. Without Tesseract they report ocr_unavailable
+# and R7 manual_review; these expectations describe that environment.
 PACKETS = [
-    # Development (10)
     {"id": "pack_01_clean", "split": "development", "case": "clean", "student": 1,
-     "expected": {"R7": "PASS", "R8": "PASS"}},
+     "expected": {
+         "R7:document_marksheet": "passed", "R7:document_income_certificate": "passed",
+         "R8:student_name": "passed", "R8:father_name": "passed", "R8:roll_number": "passed",
+         "R4:income": "passed", "R9:date_of_birth": "passed"}},
     {"id": "pack_02_father_name_mismatch", "split": "development", "case": "father_name_mismatch", "student": 2,
-     "father": "SURESH S. PATIL", "expected": {"R8": "FIX"}},
+     "father": "SURESH S. PATIL", "expected": {"R8:father_name": "needs_attention", "R8:student_name": "passed"}},
     {"id": "pack_03_missing_income", "split": "development", "case": "missing_income", "student": 3,
-     "income": None, "expected": {"R7": "FIX"}},
+     "income": None, "expected": {"R7:document_income_certificate": "needs_attention", "R4:income": "insufficient_information"}},
     {"id": "pack_04_blurry_income", "split": "development", "case": "unreadable_income", "student": 4,
-     "income": "blurry_png", "expected": {"R4": "CHECK"}},
+     "income": "blurry_png", "expected": {"R7:document_income_certificate": "manual_review", "R4:income": "insufficient_information"}},
     {"id": "pack_05_category_certificate", "split": "development", "case": "clean_category", "student": 5,
-     "category_answer": "obc", "category_cert": "OBC-NCL", "expected": {"R7": "PASS", "R8": "PASS"}},
+     "category_answer": "obc", "category_cert": "OBC-NCL",
+     "expected": {"R7:document_category_certificate": "passed", "R7:document_income_certificate": "passed", "R8:student_name": "passed"}},
     {"id": "pack_06_rotated_income", "split": "development", "case": "clean_rotated", "student": 6,
-     "income": "rotated_png", "expected": {"R7": "PASS", "R8": "PASS"}},
+     "income": "rotated_png", "expected": {"R7:document_income_certificate": "manual_review"}},
     {"id": "pack_07_missing_category", "split": "development", "case": "missing_category", "student": 7,
-     "category_answer": "obc", "expected": {"R7": "FIX"}},
+     "category_answer": "obc", "expected": {"R7:document_category_certificate": "needs_attention", "R7:document_income_certificate": "passed"}},
     {"id": "pack_08_blurry_marksheet", "split": "development", "case": "unreadable_marksheet", "student": 8,
-     "marksheet": "blurry_png", "expected": {"R8": "CHECK"}},
+     "marksheet": "blurry_png", "expected": {"R7:document_marksheet": "manual_review", "R8:student_name": "insufficient_information"}},
     {"id": "pack_09_mismatch_missing_income", "split": "development", "case": "multiple", "student": 9,
-     "father": "M. JOSHI", "income": None, "expected": {"R7": "FIX", "R8": "FIX"}},
+     "father": "M. JOSHI", "income": None,
+     "expected": {"R7:document_income_certificate": "needs_attention", "R8:father_name": "needs_attention"}},
     {"id": "pack_10_mismatch_blurry_income", "split": "development", "case": "multiple", "student": 10,
-     "father": "V. KULKARNI", "income": "blurry_png", "expected": {"R4": "CHECK", "R8": "FIX"}},
+     "father": "V. KULKARNI", "income": "blurry_png",
+     "expected": {"R7:document_income_certificate": "manual_review", "R8:father_name": "needs_attention"}},
 ]
+
+
+def iso_dob(value):
+    day, month, year = value.split("-")
+    return f"{year}-{month}-{day}"
 
 
 def make_doc(path, title, rows):
@@ -95,12 +110,12 @@ def render_png(pdf, png, rotate=0, blur=0, dpi=90):
     img.save(png)
 
 
-def marksheet(path, s, father):
+def marksheet(path, s, father, student_name=None):
     make_doc(
         path,
         "CLASS XII MARKSHEET (SPECIMEN)",
         [
-            ("Name", s["name"]),
+            ("Name", student_name or s["name"]),
             ("Father's name", father),
             ("Roll no", s["roll"]),
             ("Date of birth", s["dob"]),
@@ -114,6 +129,7 @@ def income(path, s):
         "INCOME CERTIFICATE (SPECIMEN)",
         [
             ("Name", s["name"]),
+            ("Father's name", s["father"]),
             ("Annual family income", f"Rs {s['income']}"),
             ("Issued on", s["issued"]),
         ],
@@ -164,18 +180,33 @@ def write_from_pdf_or_png(d, base, kind, draw_pdf):
 
 def api_answers(s, p):
     """Answers in the same shape and keys the frontend sends to the backend."""
+    dob = iso_dob(s["dob"])
     return {
-        "course": "regular",
+        "application_track": "fresh",
+        "application_ay": "2026-27",
+        "course": p.get("course", "regular"),
         "gap_year": "no",
+        "first_year_admission": "yes",
+        "admission_ay": "2026-27",
+        "class_xii_completion_ay": "2026",
+        "board_session": "regular",
+        "board": "Fictional State Board",
+        "stream": "Science",
         "board_list": "yes",
-        "income": int(s["income"].replace(",", "")),
-        "other_scholarship": "no",
+        "income": s["income"].replace(",", ""),
+        "income_basis_confirmed": "yes",
+        "other_benefit_stage": "none",
         "category": p.get("category_answer", "general"),
         "has_disability": False,
+        "application_student_name": s["name"],
+        "application_father_name": s["father"],
+        "application_roll_number": s["roll"],
         "name_aadhaar": s["name"],
         "father_aadhaar": s["father"],
-        "dob_aadhaar": s["dob"],
-        "roll_typed": s["roll"],
+        "dob_aadhaar": dob,
+        "name_otr": s["name"],
+        "father_name_otr": s["father"],
+        "dob_otr": dob,
     }
 
 
@@ -207,9 +238,43 @@ def build_packet(p, students, root):
         "case": p["case"],
         "answers": answers,
         "expected_findings": p["expected"],
-        "expected_fields": {},
     }
     (d / "expected.json").write_text(json.dumps(expected, indent=2))
+
+
+def build_meera(root):
+    """Fictional Meera Sen scenario: application says Meera, marksheet says Mira."""
+    root.mkdir(parents=True, exist_ok=True)
+    s = normalize_student(
+        ("Meera Sen", "Rajesh Sen", "MS-000101", "22-05-2006", "2,40,000", "10-06-2026")
+    )
+    marksheet(root / "marksheet.pdf", s, s["father"], student_name="Mira Sen")
+    income(root / "income.pdf", s)
+    answers = api_answers(s, {})
+    expected = {
+        "id": "meera_sen",
+        "split": "demo",
+        "case": "meera_sen_marksheet_name_typo",
+        "answers": answers,
+        "expected_findings": {
+            "R8:student_name": "needs_attention",
+            "R8:father_name": "passed",
+            "R8:roll_number": "passed",
+            "R4:income": "passed",
+            "R7:document_marksheet": "passed",
+            "R7:document_income_certificate": "passed",
+            "R9:date_of_birth": "passed",
+        },
+        "correction": {
+            "category": "marksheet",
+            "key": "student_name",
+            "action": "correct",
+            "value": "Meera Sen",
+            "transcription_attested": True,
+        },
+        "expected_after_correction": {"R8:student_name": "passed"},
+    }
+    (root / "expected.json").write_text(json.dumps(expected, indent=2))
 
 
 def main():
@@ -228,6 +293,9 @@ def main():
     for packet in packets:
         build_packet(packet, students, root)
     print(f"Done: {len(packets)} packets in {root}")
+    if not args.held_out:
+        build_meera(MEERA_ROOT)
+        print(f"Done: Meera Sen demo packet in {MEERA_ROOT}")
 
 
 if __name__ == "__main__":

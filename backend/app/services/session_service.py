@@ -37,7 +37,8 @@ class SessionService:
         expires_at = created_at + self.ttl_seconds
         with self.database.transaction(write=True) as connection:
             connection.execute(
-                "INSERT INTO sessions VALUES (?, ?, ?, ?, 'open')",
+                "INSERT INTO sessions (id, token_hash, created_at, expires_at, status) "
+                "VALUES (?, ?, ?, ?, 'open')",
                 (str(session_id), token_hash(token), created_at, expires_at),
             )
         return CreatedSession(
@@ -69,6 +70,19 @@ class SessionService:
             expires_at=datetime.fromtimestamp(row["expires_at"], UTC),
             status=row["status"],
         )
+
+    def bump_revision(self, connection: sqlite3.Connection, session_id: UUID) -> None:
+        connection.execute(
+            "UPDATE sessions SET input_revision = input_revision + 1 WHERE id = ?",
+            (str(session_id),),
+        )
+
+    def revision(self, session_id: UUID) -> int | None:
+        with self.database.transaction() as connection:
+            row = connection.execute(
+                "SELECT input_revision FROM sessions WHERE id = ?", (str(session_id),)
+            ).fetchone()
+        return row["input_revision"] if row is not None else None
 
     def delete(self, session_id: UUID, token: str) -> None:
         # Commit the state change first so a file removal failure is recoverable.

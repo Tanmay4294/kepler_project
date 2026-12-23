@@ -55,6 +55,7 @@ class FieldUpdate(BaseModel):
     action: ReviewAction
     candidate_index: CandidateIndex | None = None
     value: FieldValue | None = None
+    transcription_attested: bool = False
 
 
 class FieldReview(BaseModel):
@@ -62,6 +63,7 @@ class FieldReview(BaseModel):
     candidate_index: CandidateIndex | None = None
     value: str | None = None
     normalized_value: str | None
+    transcription_attested: bool = False
 
 
 class DocumentField(BaseModel):
@@ -81,4 +83,28 @@ AnswerValue = bool | int | FiniteFloat | Annotated[str, StringConstraints(max_le
 class ApplicantAnswers(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    answers: Annotated[dict[AnswerKey, AnswerValue], Field(max_length=50)]
+    answers: Annotated[dict[AnswerKey, AnswerValue], Field(max_length=80)]
+
+
+class DocumentSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: UUID
+
+
+class SelectionRecord(BaseModel):
+    category: DocumentCategory
+    document_id: UUID
+
+
+class DocumentReviewUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type_confirmed: bool | None = None
+    legibility: Literal["readable", "unreadable", "unknown"] = "unknown"
+
+
+class DocumentReviewRecord(BaseModel):
+    document_id: UUID
+    type_confirmed: bool | None
+    legibility: Literal["readable", "unreadable", "unknown"]

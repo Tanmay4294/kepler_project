@@ -304,7 +304,7 @@ def test_ocr_resize_preserves_image_coordinates(client: TestClient, mock_ocr: No
     ("truncated.jpg", image_bytes("JPEG")[:-10], 415),
     ("too-wide.png", image_bytes(size=(8001, 1)), 413),
     ("too-many-pixels.png", image_bytes(size=(5000, 5000)), 413),
-])
+], ids=["bad-png", "mismatch-jpg", "truncated-jpg", "too-wide", "too-many-pixels"])
 def test_invalid_images(
     client: TestClient, settings: Settings, filename: str, content: bytes, status: int,
 ) -> None:

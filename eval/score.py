@@ -4,22 +4,56 @@ Run from the project root:
     python eval/score.py samples/packets results
 
 Result format: results/<packet id>.json
-    {"findings": [{"rule_id": "R8", "status": "FIX"}, ...]}
-Statuses: FIX, CHECK, PASS, NA.
+    {"findings": [{"rule_id": "R8", "check_key": "father_name",
+                   "status": "needs_attention"}, ...]}
+Expected format: expected.json has "expected_findings" keyed by
+"RULE:check_key" (or a plain "RULE" when the rule has one finding) with
+the canonical status: passed, needs_attention, manual_review,
+insufficient_information or not_applicable.
 
-Prints planted issues caught, false FIX warnings on clean packets, a
-breakdown by split and rule, and the full list of misses and false alarms.
+Prints planted issues caught, false needs_attention warnings on clean
+packets, a breakdown by split and rule, and the full list of misses and
+false alarms.
 """
 import json
 import pathlib
 import sys
 from collections import defaultdict
 
+CANONICAL = {"passed", "needs_attention", "manual_review", "insufficient_information", "not_applicable"}
+
 
 def load_results(path):
     data = json.loads(path.read_text())
     findings = data["findings"] if isinstance(data, dict) else data
-    return {x["rule_id"]: x["status"] for x in findings}
+    by_key, by_rule = {}, defaultdict(set)
+    for item in findings:
+        status = item["status"]
+        if status not in CANONICAL:
+            raise ValueError(f"non-canonical status {status!r}")
+        rule = item["rule_id"]
+        by_rule[rule].add(status)
+        if item.get("check_key"):
+            by_key[f"{rule}:{item['check_key']}"] = status
+    return by_key, by_rule
+
+
+def load_expected(exp):
+    for key, status in exp["expected_findings"].items():
+        if status not in CANONICAL:
+            raise ValueError(f"{exp['id']}: non-canonical expected status {status!r} for {key}")
+    return exp["expected_findings"]
+
+
+def actual_for(key, by_key, by_rule):
+    if ":" in key:
+        return by_key.get(key)
+    statuses = by_rule.get(key)
+    if not statuses:
+        return None
+    if len(statuses) == 1:
+        return next(iter(statuses))
+    return "multiple:" + ",".join(sorted(statuses))
 
 
 def rule_key(rule_id):
@@ -33,22 +67,16 @@ def score(expected_dir, results_dir):
     results_dir = pathlib.Path(results_dir)
 
     planted = caught = clean_packs = false_alarms = 0
-    missing = []
-    malformed = []
+    missing, malformed, misses, false_alarm_details = [], [], [], []
     per_rule = defaultdict(lambda: [0, 0])  # rule -> [caught, planted]
-    per_split = defaultdict(
-        lambda: {"planted": 0, "caught": 0, "clean": 0, "false_alarms": 0}
-    )
-    misses = []
-    false_alarm_details = []
+    per_split = defaultdict(lambda: {"planted": 0, "caught": 0, "clean": 0, "false_alarms": 0})
 
     for f in expected_files:
         exp = json.loads(f.read_text())
         pid = exp["id"]
         split = exp.get("split", "unknown")
-        issues = {
-            r: s for r, s in exp["expected_findings"].items() if s != "PASS"
-        }
+        expected = load_expected(exp)
+        issues = {k: s for k, s in expected.items() if s != "passed"}
         planted += len(issues)
         per_split[split]["planted"] += len(issues)
         if not issues:
@@ -65,32 +93,26 @@ def score(expected_dir, results_dir):
             except Exception as err:  # noqa: BLE001 - show the bad file to the user
                 malformed.append(f"{pid}: {err}")
 
-        for rule_id, expected_status in issues.items():
-            per_rule[rule_id][1] += 1
-            if got is not None and got.get(rule_id) == expected_status:
+        for key, expected_status in issues.items():
+            rule = key.split(":")[0]
+            per_rule[rule][1] += 1
+            actual = "no result" if got is None else actual_for(key, *got)
+            if got is not None and actual == expected_status:
                 caught += 1
                 per_split[split]["caught"] += 1
-                per_rule[rule_id][0] += 1
+                per_rule[rule][0] += 1
             else:
-                actual = "no result" if got is None else got.get(rule_id, "missing")
-                misses.append(
-                    f"{pid} {rule_id}: expected {expected_status}, got {actual}"
-                )
+                misses.append(f"{pid} {key}: expected {expected_status}, got {actual}")
 
         if not issues and got is not None:
-            fix_rules = sorted(r for r, s in got.items() if s == "FIX")
+            fix_rules = sorted(rule for rule, statuses in got[1].items() if "needs_attention" in statuses)
             if fix_rules:
                 false_alarms += 1
                 per_split[split]["false_alarms"] += 1
-                false_alarm_details.append(
-                    f"{pid}: FIX on {', '.join(fix_rules)}"
-                )
+                false_alarm_details.append(f"{pid}: needs_attention on {', '.join(fix_rules)}")
 
     total = len(expected_files)
-    print(
-        f"Packets scored: {total} "
-        f"(results found: {total - len(missing)}, missing: {len(missing)})"
-    )
+    print(f"Packets scored: {total} (results found: {total - len(missing)}, missing: {len(missing)})")
     if malformed:
         print("Malformed result files:")
         for item in malformed:
@@ -98,20 +120,16 @@ def score(expected_dir, results_dir):
 
     rate = f" ({caught * 100 / planted:.1f}%)" if planted else ""
     print(f"Planted issues caught: {caught}/{planted}{rate}")
-    print(f"Clean packets with a false FIX warning: {false_alarms}/{clean_packs}")
+    print(f"Clean packets with a false needs_attention warning: {false_alarms}/{clean_packs}")
 
     if per_split:
         print("By split:")
         for split in sorted(per_split):
             d = per_split[split]
-            srate = (
-                f" ({d['caught'] * 100 / d['planted']:.1f}%)"
-                if d["planted"]
-                else ""
-            )
+            srate = f" ({d['caught'] * 100 / d['planted']:.1f}%)" if d["planted"] else ""
             print(
                 f"  {split}: planted caught {d['caught']}/{d['planted']}{srate}; "
-                f"clean packets with a false FIX warning "
+                f"clean packets with a false needs_attention warning "
                 f"{d['false_alarms']}/{d['clean']}"
             )
 
@@ -125,25 +143,16 @@ def score(expected_dir, results_dir):
         print("Missing results: " + ", ".join(missing))
 
     print("Missed planted issues:")
-    if misses:
-        for item in misses:
-            print(f"  {item}")
-    else:
-        print("  none")
+    for item in misses or ["  none"]:
+        print(f"  {item}" if misses else item)
 
-    print("False FIX warnings on clean packets:")
-    if false_alarm_details:
-        for item in false_alarm_details:
-            print(f"  {item}")
-    else:
-        print("  none")
+    print("False needs_attention warnings on clean packets:")
+    for item in false_alarm_details or ["  none"]:
+        print(f"  {item}" if false_alarm_details else item)
 
     return {
-        "planted": planted,
-        "caught": caught,
-        "clean_packs": clean_packs,
-        "false_alarms": false_alarms,
-        "missing": missing,
+        "planted": planted, "caught": caught, "clean_packs": clean_packs,
+        "false_alarms": false_alarms, "missing": missing,
     }
 
 

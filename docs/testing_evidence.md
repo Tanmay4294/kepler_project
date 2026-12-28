@@ -196,3 +196,86 @@ section 5).
 No usability sessions have been run. `eval/usability_record.md` remains a blank
 template. No timings or completion counts are claimed. Run real sessions with
 fictional data before filling it in.
+
+## 8. Release validation re-run with Tesseract enabled (28 December 2026)
+
+Re-run on commit `1a83c28` in an isolated validation worktree (`release/final-validation`)
+on Windows with Python 3.12.10, Node.js v26.14.0, and **Tesseract `v5.4.0.20240606`**
+(`eng` + `osd`, via `TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe`).
+`tools/run_packets.py` was switched from `requests` (missing from
+`backend/requirements.txt`) to `httpx` (already declared) so the runner works
+from the documented environment without extra packages.
+
+All tests in this section use **synthetic fictional SPECIMEN data only**. They
+are **not** an independent real-world evaluation, and `samples/held_out/` was
+not present or inspected.
+
+### 8.1 Automated checks
+
+- Backend pytest (`backend/tests`): **110 passed, 0 skipped, 0 failed** (11.18 s;
+  1 Starlette deprecation warning).
+- Frontend clean install (`npm ci --offline --no-audit --no-fund`): **29 packages
+  in 2 s**.
+- Frontend tests (`node --test`): **12 passed, 0 failed** (104.9 ms).
+- Frontend lint (`oxlint`): **0 warnings, 0 errors** (25 files, 104 rules).
+- Frontend production build (`vite build`): **passed** in 143 ms (`dist/`).
+- Summary length (`python tools/check_summary.py`): **978 characters** (allowed
+  50–1200).
+- Development packets + `meera_sen` demo against live API: **0 contract
+  problems**, **12/12 planted issues caught** (R4: 2/2, R7: 6/6, R8: 4/4),
+  **0/3 clean packets** with a false `needs_attention` warning.
+
+### 8.2 Browser acceptance with Tesseract OCR enabled
+
+This re-run closes the prior gap from section 6 (where Tesseract was not yet
+installed during browser testing). Executed against `http://127.0.0.1:5173` and
+`http://127.0.0.1:8000` with `TESSERACT_CMD` set (11/11 steps passed, **0 console
+or page errors**):
+
+1. Welcome loaded in real mode (no mock banner or label).
+2. **Session 1 (`marksheet.pdf` + `blurry_income.png`):** `blurry_income.png`
+   displayed **`Added · 1 page · No readable text`** (confirming Tesseract ran —
+   not `OCR unavailable`). After confirming 4 marksheet fields, R7 reported
+   `Family income certificate: The document appears unreadable` as
+   `needs_attention`. Counts: 2 needs attention, 8 manual review, 1 missing,
+   8 passed, 2 N/A.
+3. Deleted Session 1 → returned to Welcome with *"Session deleted. Nothing was
+   kept."*
+4. **Session 2 (`marksheet.pdf` + `income.pdf`):** Confirmed 7 pending fields
+   (keeping `Mira Sen`). Initial check: **10 passed, 1 needs attention, 8 manual
+   review, 0 missing, 2 N/A**.
+5. Opened R8 *"Student name differs from the marksheet"*; verified page 1
+   highlight on `Name: Mira Sen` and official FAQ Q15(a) link labelled
+   prior-cycle guidance.
+6. Entered correction `Meera Sen`: verified *Save attested correction* remained
+   disabled until the attestation checkbox was ticked; saved (`Corrected`).
+7. Returned to Report → stale alert displayed; clicked *Run check again* →
+   **11 passed, 0 needs attention, 8 manual review, 0 missing, 2 N/A**.
+8. Deleted Session 2 → returned to Welcome with *"Session deleted. Nothing was
+   kept."*
+
+### 8.3 Fresh synthetic validation set (11 cases) & session lifecycle probe (10 checks)
+
+A separate 11-case synthetic probe tested boundaries and rules beyond the 10
+development packets against the live API with Tesseract `v5.4.0`:
+
+- **11/11 passed:** R2 distance course (`needs_attention`), R4 exact boundary
+  `450000` (`passed`), R4 exact boundary `450001` (`needs_attention`), R4
+  disagreement `180000` vs `240000` (`needs_attention`), R5 overlapping benefit
+  (`receiving` + `merit_or_state_scholarship` → `needs_attention`), R7 missing
+  disability certificate (`manual_review`, documented conservative policy), R8
+  roll mismatch (`needs_attention`, student name `passed`), R9 DOB mismatch
+  (`needs_attention`), R9 non-ISO DOB `14/08/2007` (`insufficient_information`),
+  clean synthetic OCR marksheet PNG (R7 `passed`, 11/0/8/0/2), and blurry
+  synthetic OCR income PNG (R7 `needs_attention`, R4 `insufficient_information`).
+- **Session auth, expiry & deletion probe (10/10 passed):** missing token →
+  `401`, wrong token → `404`, `Cache-Control: no-store` present, uploaded file
+  present before expiry, `GET` after 3 s TTL expiry → `404`, file purged from
+  disk after cleanup, SQLite row count `0`, explicit `DELETE` → `204`,
+  subsequent `GET` and `POST /check` → `404`, uploaded file removed after
+  `DELETE`.
+
+**Important distinction:** Both the 10 development packets and the 11 fresh
+synthetic cases use generated English SPECIMEN documents. They verify software
+behaviour and conservative rule logic, **not** real-world scholarship accuracy,
+scanned/handwritten document OCR quality, or independent human usability.

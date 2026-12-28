@@ -16,7 +16,7 @@ import json
 import sys
 from pathlib import Path
 
-import requests
+import httpx
 
 STATUSES = ("passed", "needs_attention", "manual_review", "insufficient_information", "not_applicable")
 CATEGORIES = {
@@ -149,7 +149,7 @@ def slim(findings):
 def run_packet(api, folder, packet):
     problems = []
     base_api = api.rstrip("/")
-    with requests.Session() as client:
+    with httpx.Client() as client:
         def call(method, path, timeout=60, **kwargs):
             response = client.request(method, base_api + path, timeout=timeout, **kwargs)
             response.raise_for_status()
@@ -228,14 +228,14 @@ def run_packet(api, folder, packet):
             }
             if correction:
                 result["initial_findings"] = before
-        except (requests.RequestException, ValueError) as error:
+        except (httpx.HTTPError, ValueError) as error:
             problems.append(str(error))
         finally:
             try:
                 deleted = call("DELETE", base)
                 if deleted.status_code != 204 or deleted.content:
                     problems.append("DELETE: expected an empty HTTP 204")
-            except requests.RequestException as error:
+            except httpx.HTTPError as error:
                 problems.append(f"session cleanup failed: {error}")
     return result, problems
 
@@ -265,7 +265,7 @@ def main():
             result, problems = run_packet(args.api, path.parent, packet)
             if not problems:
                 output.write_text(json.dumps(result, indent=2), encoding="utf-8")
-        except (OSError, KeyError, ValueError, requests.RequestException) as error:
+        except (OSError, KeyError, ValueError, httpx.HTTPError) as error:
             problems = [str(error)]
         total += len(problems)
         print(f"{path.parent.name}: " + ("OK" if not problems else "\n  " + "\n  ".join(problems)))

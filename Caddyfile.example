@@ -1,0 +1,17 @@
+# Optional reverse proxy template for self-hosted/VPS deployments.
+# On Render, HTTPS termination is managed automatically by Render's platform edge;
+# use this Caddyfile if deploying FormGuard behind your own TLS reverse proxy.
+api.example.invalid {
+    encode gzip
+    request_body {
+        max_size 11MB
+    }
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        X-Frame-Options "DENY"
+        -Server
+    }
+    reverse_proxy 127.0.0.1:8000
+}

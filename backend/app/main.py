@@ -15,6 +15,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 
 from .config import Settings
 from .database import Database
+from .rate_limit import RateLimitMiddleware
 from .routes import documents, review, sessions, verification
 from .rules.rulepack import RulepackUnavailable, load_rulepack
 from .services.document_service import DocumentService
@@ -105,6 +106,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         response.headers.setdefault("X-FormGuard-Deadline-Revision", deadline_revision)
         return response
 
+    app.add_middleware(
+        RateLimitMiddleware,
+        enabled=settings.rate_limit_enabled,
+        trust_proxy_headers=settings.trust_proxy_headers,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

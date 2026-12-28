@@ -1,0 +1,36 @@
+# Render Blueprint for FormGuard (review before applying — do NOT deploy without owner approval).
+# Verified base pricing (28 Dec 2026):
+#   Hobby workspace: $0/mo
+#   Starter web service (0.5 CPU, 512 MB RAM): $7.00/mo
+#   Persistent disk (1 GB): $0.25/mo
+#   Total estimated base cost: $7.25/mo (excluding outbound bandwidth overages)
+services:
+  - type: web
+    name: formguard-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    plan: starter
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: false
+    disk:
+      name: formguard-data
+      mountPath: /data/formguard
+      sizeGB: 1
+    envVars:
+      - key: FORMGUARD_DATABASE_PATH
+        value: /data/formguard/formguard.sqlite3
+      - key: FORMGUARD_STORAGE_DIR
+        value: /data/formguard/uploads
+      - key: FORMGUARD_SESSION_TTL_SECONDS
+        value: "86400"
+      - key: FORMGUARD_CLEANUP_INTERVAL_SECONDS
+        value: "60"
+      - key: FORMGUARD_RATE_LIMIT_ENABLED
+        value: "true"
+      - key: FORMGUARD_TRUST_PROXY_HEADERS
+        value: "true"
+      # Replace with the exact HTTPS frontend origin before enabling public traffic.
+      - key: FORMGUARD_CORS_ORIGINS
+        sync: false

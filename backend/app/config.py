@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     cleanup_interval_seconds: PositiveInt = 60
     tesseract_cmd: str | None = Field(default=None, validation_alias="TESSERACT_CMD")
     rulepack_path: Path = Path("backend/rulepacks/pm-usp-csss-2026-27.yaml")
+    rate_limit_enabled: bool = True
+    trust_proxy_headers: bool = False
 
     @field_validator("database_path", "storage_dir", "rulepack_path", mode="after")
     @classmethod

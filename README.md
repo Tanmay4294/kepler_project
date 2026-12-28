@@ -19,16 +19,22 @@ All screenshots, documents and packets use fictional **SPECIMEN** data.
 - R1–R11 implemented with five canonical statuses, evidence links, official
   source citations, conservative manual-review fallbacks, revision tracking and
   stale-result invalidation.
-- Measured on 23 December 2026: **110 backend tests passed** (including 3 real
-  Tesseract 5.5.6 OCR integration tests, 0 skipped), **12 frontend tests
-  passed**, lint 0 errors, production build OK, **12/12 planted issues matched**
-  on 10 synthetic development packets with **0/3 clean packets** raising a false
-  needs-attention warning, and **13 real-API browser acceptance checks passed**.
-- Real OCR is measured with Tesseract 5.5.6 (`eng` + `osd`): blurry synthetic
-  images give R7 `needs_attention` (`document_illegible`), and a clear rotated
-  image is reoriented and passes R7.
-- Not yet done: public deployment, usability sessions with real participants,
-  and a held-out evaluation.
+- Measured on 23 December 2026 (teammate run, Tesseract 5.5.6) and re-verified
+  on **28 December 2026** (release validation worktree, Tesseract `v5.4.0.20240606`
+  `eng` + `osd`): **112 backend tests passed** (0 skipped; includes PDF report
+  export tests), **13 frontend tests passed** (includes `downloadReportPdf`
+  contract test), lint 0 errors, production build OK, **12/12 planted issues
+  matched** on 10 synthetic development packets with **0/3 clean packets**
+  raising a false needs-attention warning, **11/11 independent synthetic
+  validation cases passed**, **10/10 session expiry/deletion/auth checks
+  passed**, and **real-API browser acceptance passed with Tesseract OCR enabled
+  and PDF export verified** (`formguard-review-report.pdf`, 69.1 kB, 0 console
+  or page errors).
+- Real OCR is measured on **synthetic English images only**: blurry synthetic
+  images give R7 `needs_attention` (`document_illegible`), a clear PNG marksheet
+  extracts cleanly and passes R7, and a clear rotated image is reoriented and
+  passes R7. **Not yet done:** public deployment, usability sessions with real
+  participants, real-world OCR evaluation, and a reserved held-out evaluation.
 
 Full results and commands: [docs/testing_evidence.md](docs/testing_evidence.md).
 
@@ -254,14 +260,21 @@ Measured on 2026-12-23:
 - Real OCR on the image packets: three blurry images return no usable text, so
   R7 is `needs_attention` (`document_illegible`); the clear rotated image is
   reoriented and passes R7.
-- Browser acceptance: 13 checks passed with real backend + Chrome (manual
-  questionnaire to report, evidence highlight, attestation, correction, stale
-  invalidation from local and external changes, rerun, delete → 404, OCR
-  unavailable path). The browser run happened before Tesseract was installed,
-  so screenshot 10 shows the OCR-unavailable path.
-- **Not measured:** held-out packets (not present or inspected), usability with
-  real participants, public deployment, and OCR on real-world documents
-  (OCR is measured on synthetic English images only).
+- Browser acceptance (repeated 28 December 2026 **with Tesseract `v5.4.0`
+  enabled**): 11/11 steps passed with 0 console/page errors — `blurry_income.png`
+  showed `Added · 1 page · No readable text` (not `OCR unavailable`) and R7
+  `needs_attention`, followed by full Meera Sen PDF flow (`10/1/8/0/2` →
+  evidence highlight → attested correction → stale alert → rerun `11/0/8/0/2` →
+  delete session). Earlier 23 December run (13 checks, before Tesseract install)
+  remains recorded in `docs/testing_evidence.md`.
+- Fresh synthetic validation (28 December 2026): **11/11 cases passed** covering
+  R2 distance course, R4 `450000`/`450001` boundaries and disagreement, R5
+  overlapping benefit, R7 disability manual review, R8 roll mismatch, R9 DOB
+  mismatch/non-ISO, and clean/blurry OCR PNGs. **10/10 session auth, TTL
+  expiry (DB + file purge), and explicit `DELETE` (`204`/`404`) checks passed.**
+- **Not measured:** reserved held-out packets (not present or inspected),
+  usability with real participants, public deployment, and real-world document
+  OCR accuracy (all OCR tests use synthetic English images only).
 
 The 10 packets are synthetic development/regression data, not an independent
 evaluation. `eval/score.py` uses `(rule_id, check_key)` expectations.
@@ -322,7 +335,16 @@ untouched for a future reserved evaluation.
 - **English only**, printed English documents (PDF/JPG/PNG); structured
   extraction covers marksheets and income certificates. Category/disability
   files can be uploaded and previewed. No handwritten text support.
-- **No PDF report export.**
+- **PDF report export (`POST /sessions/{id}/report.pdf`)** downloads a
+  multi-page review summary generated on demand with PyMuPDF (navy/teal layout,
+  non-sensitive `FG-` report reference, AY/rulepack/revision metadata, all five
+  status counts, R1–R11 explanations/next steps/sources/evidence page refs, no
+  embedded uploaded documents, and a non-official disclaimer). Disabled while
+  the open report is stale.
+- **Session refresh protection:** In-memory session state is preserved (zero
+  `localStorage`, `sessionStorage`, or `document.cookie` usage); a
+  `beforeunload` prompt warns before refreshing or closing the tab while a
+  session is open.
 - **Usability tests not run.** The template remains blank; do not invent
   feedback.
 - **Demo video is silent WebM.** The included recording shows the real flow;

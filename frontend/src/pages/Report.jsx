@@ -34,6 +34,8 @@ export default function Report() {
   const navigate = useNavigate();
   const [rerunning, setRerunning] = useState(false);
   const [rerunError, setRerunError] = useState(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState(null);
   const report = state.report;
   const sessionId = state.sessionId;
   const inputRevision = report?.inputRevision ?? null;
@@ -105,6 +107,35 @@ export default function Report() {
     }
   }
 
+  async function downloadPdf() {
+    if (!state.sessionId || downloadingPdf || state.stale) return;
+    setDownloadingPdf(true);
+    setPdfError(null);
+    try {
+      const blob = await api.downloadReportPdf(state.sessionId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "formguard-review-report.pdf";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      if (isSessionGone(err)) {
+        goExpired(dispatch, state.sessionId);
+        return;
+      }
+      setPdfError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not download the PDF report. Try again.",
+      );
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
+
   if (!api.verificationAvailable) {
     return (
       <div className="report-page">
@@ -164,6 +195,27 @@ export default function Report() {
           {verifiedAt && <>Checked {verifiedAt}. </>}
           {rulepackVersion && <>Rulepack {rulepackVersion}. </>}
           This is not an official verification.
+        </p>
+      )}
+      {!isMock && api.downloadReportPdf && (
+        <div className="report-actions">
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={downloadPdf}
+            disabled={downloadingPdf || state.stale}
+          >
+            <Icon name="download" />{" "}
+            {downloadingPdf ? "Preparing PDF…" : "Download PDF report"}
+          </button>
+          {state.stale && (
+            <span className="hint">Run the check again before exporting.</span>
+          )}
+        </div>
+      )}
+      {pdfError && (
+        <p className="error" role="alert">
+          Error: {pdfError}
         </p>
       )}
 

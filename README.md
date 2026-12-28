@@ -21,13 +21,15 @@ All screenshots, documents and packets use fictional **SPECIMEN** data.
   stale-result invalidation.
 - Measured on 23 December 2026 (teammate run, Tesseract 5.5.6) and re-verified
   on **28 December 2026** (release validation worktree, Tesseract `v5.4.0.20240606`
-  `eng` + `osd`): **110 backend tests passed** (0 skipped), **12 frontend tests
-  passed**, lint 0 errors, production build OK, **12/12 planted issues matched**
-  on 10 synthetic development packets with **0/3 clean packets** raising a false
-  needs-attention warning, **11/11 independent synthetic validation cases passed**,
-  **10/10 session expiry/deletion/auth checks passed**, and **11/11 real-API
-  browser acceptance steps passed with Tesseract OCR enabled** (0 console/page
-  errors).
+  `eng` + `osd`): **112 backend tests passed** (0 skipped; includes PDF report
+  export tests), **13 frontend tests passed** (includes `downloadReportPdf`
+  contract test), lint 0 errors, production build OK, **12/12 planted issues
+  matched** on 10 synthetic development packets with **0/3 clean packets**
+  raising a false needs-attention warning, **11/11 independent synthetic
+  validation cases passed**, **10/10 session expiry/deletion/auth checks
+  passed**, and **real-API browser acceptance passed with Tesseract OCR enabled
+  and PDF export verified** (`formguard-review-report.pdf`, 69.1 kB, 0 console
+  or page errors).
 - Real OCR is measured on **synthetic English images only**: blurry synthetic
   images give R7 `needs_attention` (`document_illegible`), a clear PNG marksheet
   extracts cleanly and passes R7, and a clear rotated image is reoriented and
@@ -333,7 +335,16 @@ untouched for a future reserved evaluation.
 - **English only**, printed English documents (PDF/JPG/PNG); structured
   extraction covers marksheets and income certificates. Category/disability
   files can be uploaded and previewed. No handwritten text support.
-- **No PDF report export.**
+- **PDF report export (`POST /sessions/{id}/report.pdf`)** downloads a
+  multi-page review summary generated on demand with PyMuPDF (navy/teal layout,
+  non-sensitive `FG-` report reference, AY/rulepack/revision metadata, all five
+  status counts, R1–R11 explanations/next steps/sources/evidence page refs, no
+  embedded uploaded documents, and a non-official disclaimer). Disabled while
+  the open report is stale.
+- **Session refresh protection:** In-memory session state is preserved (zero
+  `localStorage`, `sessionStorage`, or `document.cookie` usage); a
+  `beforeunload` prompt warns before refreshing or closing the tab while a
+  session is open.
 - **Usability tests not run.** The template remains blank; do not invent
   feedback.
 - **Demo video is silent WebM.** The included recording shows the real flow;

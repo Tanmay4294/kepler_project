@@ -2,7 +2,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from ..field_models import (
     DocumentReviewRecord, DocumentReviewUpdate, DocumentSelection, SelectionRecord,
@@ -10,6 +10,7 @@ from ..field_models import (
 from ..models import APIError, DocumentCategory
 from ..rules.rulepack import RulepackUnavailable
 from ..services.field_service import FieldService
+from ..services.report_pdf import build_review_pdf
 from ..services.rule_service import RuleService, VerificationInputsChanged
 from .sessions import SESSION_ERRORS, Token
 
@@ -57,6 +58,42 @@ def run_check(session_id: UUID, token: Token, request: Request) -> JSONResponse:
     if result.get("deadline_revision"):
         headers["X-FormGuard-Deadline-Revision"] = str(result["deadline_revision"])
     return JSONResponse(result, headers=headers)
+
+
+@router.post(
+    "/report.pdf",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def download_report_pdf(session_id: UUID, token: Token, request: Request) -> Response:
+    service: RuleService = request.app.state.rules
+    try:
+        result = service.check(session_id, token)
+    except VerificationInputsChanged:
+        return JSONResponse(
+            {
+                "detail": "The session inputs changed while generating the report. Try again.",
+                "code": "verification_inputs_changed",
+            },
+            status_code=409,
+        )
+    except RulepackUnavailable:
+        return JSONResponse(
+            {
+                "detail": "Scholarship verification is unavailable because no supported rulepack is loaded.",
+                "code": "rulepack_unavailable",
+            },
+            status_code=503,
+        )
+    pdf_bytes = build_review_pdf(result)
+    headers = {
+        "Content-Disposition": 'attachment; filename="formguard-review-report.pdf"',
+        "X-FormGuard-Input-Revision": str(result["input_revision"]),
+        "X-FormGuard-Rulepack-Version": str(result["rulepack"]["version"]),
+    }
+    if result.get("deadline_revision"):
+        headers["X-FormGuard-Deadline-Revision"] = str(result["deadline_revision"])
+    return Response(pdf_bytes, media_type="application/pdf", headers=headers)
 
 
 @router.get("/selections")

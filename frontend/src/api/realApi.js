@@ -32,7 +32,7 @@ export function createRealApi(base = DEFAULT_API_URL, fetcher = globalThis.fetch
   let credential = null;
   const revisions = new Map();
 
-  async function request(path, { sessionId, body, method = "GET", signal, preview = false } = {}) {
+  async function request(path, { sessionId, body, method = "GET", signal, preview = false, pdf = false } = {}) {
     const headers = new Headers();
     const session = sessionId && credential?.id === sessionId ? credential : null;
     if (sessionId && !session) throw new ApiError(401, "This session is no longer available in this browser.", {
@@ -75,6 +75,12 @@ export function createRealApi(base = DEFAULT_API_URL, fetcher = globalThis.fetch
     if (preview) {
       if (response.headers.get("Content-Type")?.split(";")[0] !== "image/png") {
         throw new ApiError(502, "The server did not return a PNG preview.");
+      }
+      return response.blob();
+    }
+    if (pdf) {
+      if (response.headers.get("Content-Type")?.split(";")[0] !== "application/pdf") {
+        throw new ApiError(502, "The server did not return a PDF report.");
       }
       return response.blob();
     }
@@ -136,6 +142,7 @@ export function createRealApi(base = DEFAULT_API_URL, fetcher = globalThis.fetch
       if (Number.isInteger(result.input_revision)) revisions.set(id, result.input_revision);
       return result;
     },
+    downloadReportPdf: (id) => protectedRequest(id, "/report.pdf", { method: "POST", pdf: true }),
     forgetSession(id) {
       if (credential?.id === id) credential = null;
       revisions.delete(id);

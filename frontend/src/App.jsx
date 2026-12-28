@@ -73,6 +73,18 @@ export default function App() {
 
   useIdleExpiry(IDLE_MINUTES, () => endSession(true), Boolean(sessionId));
 
+  // Keep session credentials and applicant data in memory only.
+  // Warn before refreshing or closing the tab while a session is open.
+  useEffect(() => {
+    if (!sessionId) return undefined;
+    const warnBeforeUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [sessionId]);
+
   useEffect(() => {
     const deadline = Date.parse(expiresAt);
     if (!sessionId || !Number.isFinite(deadline)) return;

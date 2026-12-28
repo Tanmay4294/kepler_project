@@ -177,6 +177,7 @@ input[type="text"], select {
 .review-footer .actions { margin-top: 6px; }
 
 .report-page { max-width: 960px; margin: auto; }
+.report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
 .report-empty { display: flex; gap: 13px; margin-top: 18px; padding: clamp(14px, 4vw, 28px); border: 1px solid #b9d6ca; border-radius: var(--radius); background: #ebf5ef; box-shadow: var(--shadow); }
 .report-empty p { color: var(--muted); }
 .packet-summary, .counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 15px 0; padding: 0; list-style: none; }

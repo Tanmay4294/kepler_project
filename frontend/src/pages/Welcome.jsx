@@ -97,7 +97,7 @@ export default function Welcome() {
           <span className="section-icon"><Icon name="lock" /></span>
           <div>
             <h2>Your documents stay private</h2>
-            <p>FormGuard reads files on its own server. They are not sent to an AI service. Use <strong>Delete session</strong> at any time. A session also expires after 15 minutes of no activity. When a session ends, answers, files and results are removed. Nothing is kept.</p>
+            <p>FormGuard reads files on its own server. They are not sent to an AI service. Use <strong>Delete session</strong> at any time. A session also expires after 15 minutes of no activity while this tab is open (or up to 24 hours on the server if you close the tab without deleting). Progress is kept in memory only, so refreshing starts over. When a session ends, answers, files and results are removed. Nothing is kept.</p>
           </div>
         </section>
         <section>

@@ -225,3 +225,38 @@ test("future findings map statuses while preserving separate IDs for a shared ru
   assert.deepEqual(result.map((finding) => finding.id), [0, 1, 2, 3, 4]);
   assert.ok(result.every((finding) => finding.rule_id === "R8"));
 });
+
+test("downloadReportPdf posts with Bearer auth and validates application/pdf response", async () => {
+  const calls = [];
+  const api = createRealApi("http://api.test", async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith("/sessions")) {
+      return new Response(JSON.stringify({ id: "s1", access_token: "tok-1", expires_at: "2026-12-29T00:00:00Z" }), {
+        status: 201, headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(new Uint8Array([37, 80, 68, 70]), {
+      status: 200,
+      headers: { "Content-Type": "application/pdf", "X-FormGuard-Input-Revision": "4" },
+    });
+  });
+  const session = await api.createSession();
+  const blob = await api.downloadReportPdf(session.id);
+  assert.equal(blob.type, "application/pdf");
+  assert.equal(blob.size, 4);
+  assert.equal(calls[1].url, "http://api.test/sessions/s1/report.pdf");
+  assert.equal(calls[1].options.method, "POST");
+  assert.equal(calls[1].options.headers.get("Authorization"), "Bearer tok-1");
+  assert.equal(api.revision("s1"), 4);
+
+  const badApi = createRealApi("http://api.test", async (url) => {
+    if (url.endsWith("/sessions")) {
+      return new Response(JSON.stringify({ id: "s2", access_token: "tok-2", expires_at: "2026-12-29T00:00:00Z" }), {
+        status: 201, headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response("not pdf", { status: 200, headers: { "Content-Type": "text/plain" } });
+  });
+  const s2 = await badApi.createSession();
+  await assert.rejects(() => badApi.downloadReportPdf(s2.id), (err) => err.status === 502);
+});

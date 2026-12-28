@@ -212,18 +212,43 @@ not present or inspected.
 
 ### 8.1 Automated checks
 
-- Backend pytest (`backend/tests`): **110 passed, 0 skipped, 0 failed** (11.18 s;
-  1 Starlette deprecation warning).
+- Backend pytest (`backend/tests`): **112 passed, 0 skipped, 0 failed** (10.72 s;
+  1 Starlette deprecation warning; includes `test_report_pdf.py` verifying auth,
+  `application/pdf`, `no-store`, non-sensitive `FG-` reference, zero embedded
+  images, `page 1` evidence refs, R1–R11 presence, and post-delete `404`).
 - Frontend clean install (`npm ci --offline --no-audit --no-fund`): **29 packages
   in 2 s**.
-- Frontend tests (`node --test`): **12 passed, 0 failed** (104.9 ms).
+- Frontend tests (`node --test`): **13 passed, 0 failed** (184.9 ms; includes
+  `downloadReportPdf` Bearer auth & content-type validation).
 - Frontend lint (`oxlint`): **0 warnings, 0 errors** (25 files, 104 rules).
-- Frontend production build (`vite build`): **passed** in 143 ms (`dist/`).
+- Frontend production build (`vite build`): **passed** in 221 ms (`dist/`).
+- Persistent browser storage audit: **0 references** to `localStorage`,
+  `sessionStorage`, or `document.cookie` in `frontend/src/`.
 - Summary length (`python tools/check_summary.py`): **978 characters** (allowed
   50–1200).
 - Development packets + `meera_sen` demo against live API: **0 contract
   problems**, **12/12 planted issues caught** (R4: 2/2, R7: 6/6, R8: 4/4),
   **0/3 clean packets** with a false `needs_attention` warning.
+
+### 8.4 PDF export & session refresh protection browser check (28 December 2026)
+
+Executed against `http://127.0.0.1:5173` and `http://127.0.0.1:8000` (all 8 steps
+passed, **0 console or page errors**):
+
+1. Welcome privacy text verified: states 15 minutes of inactivity *while this
+   tab is open* and *up to 24 hours on the server if you close the tab without
+   deleting*, plus in-memory refresh note.
+2. Uploaded `marksheet.pdf` + `income.pdf` (Meera Sen demo), confirmed all 7
+   pending fields, ran check (`10/1/8/0/2`).
+3. **Download PDF report** button enabled; clicked and downloaded
+   `formguard-review-report.pdf` (`69.1 kB`) with no errors.
+4. Corrected Student name to `Meera Sen` with attestation; returned to Report →
+   stale alert shown AND **Download PDF report** disabled with hint *"Run the
+   check again before exporting."*
+5. Clicked *Run check again* → `11/0/8/0/2` and **Download PDF report**
+   re-enabled.
+6. Deleted session → returned to Welcome with *"Session deleted. Nothing was
+   kept."*
 
 ### 8.2 Browser acceptance with Tesseract OCR enabled
 
